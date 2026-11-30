@@ -99,6 +99,8 @@ With one 500-unit note and three 200-unit notes, 600 is feasible as 200+200+200.
 
 ## Requirements, assumptions, and invariants
 
+For the detailed explanation, continue to [Complete worked interview lesson](#complete-worked-interview-lesson).
+
 - One active card session per terminal; authenticate before balance or withdrawal operations.
 - Authentication uses a bank-facing service; never log or persist the raw PIN in application traces.
 - States: `IDLE → CARD_INSERTED → AUTHENTICATED → DISPENSING → IDLE`, plus a recovery/fault state.
@@ -257,3 +259,103 @@ For example, available notes of 500 and 200 cannot necessarily make 600: count l
 | Timeout after command | Recovery record retained, no second dispense |
 
 **Final rehearsal:** explain the two independent balances, draw four owners, show a denomination counterexample, then distinguish rejected authorization from unknown physical delivery.
+
+## Complete worked interview lesson
+
+### 1. Explain why withdrawal is not one subtraction
+
+A customer inserts a card, authenticates, requests an amount and receives cash. Behind that simple journey are two independent resources: money available in the account and physical notes available in the terminal. A positive account balance cannot make the terminal produce a denomination it does not have.
+
+There is also a physical boundary. A database update can be rolled back before commit; banknotes already delivered cannot be returned by rolling back a Java object. The design must record enough evidence to distinguish no delivery, complete delivery, partial delivery and an unknown result.
+
+**Opening script:** “I will model the customer session separately from the withdrawal operation. The session authorizes actions, while the withdrawal identity follows funds authorization, note reservation, dispensing and settlement.”
+
+### 2. Ask the questions that change the protocol
+
+| Question | Teaching assumption | Why it matters |
+|---|---|---|
+| How many active sessions? | One per terminal | Does not exclude maintenance or duplicate callbacks |
+| What does the bank API provide? | Explicit authorization, capture and release adapter contracts | A real bank may use different operations; do not assume universal semantics |
+| Which currency and denominations? | One currency and configured integer minor units | Values and counts must both be validated |
+| What is a timeout? | No conclusive outcome | Do not issue another dispense based on silence |
+| Can the session end before recovery? | Yes | Pending operations need durable storage outside Session |
+| Are real hardware safety and certification implemented? | No | This is an interview model with simulated ports |
+
+No ATM PDF is supplied in the catalog. The guide's source claims remain limited to the previously listed Java files. The durable recovery protocol here is an original design exercise, not a newly audited bank or terminal implementation.
+
+### 3. Explain every owner
+
+Session owns lifecycle and a tokenized account reference after authentication. It rejects withdrawal before authentication. It should not retain raw PINs or put them into debug logs.
+
+CashInventory owns cassette counts and reserved-note quantities. Its snapshot supports planning, but a snapshot does not reserve anything. Refill and operator maintenance must respect the same terminal boundary as withdrawal.
+
+BankPort owns translation to the bank protocol. It must report meaningful outcomes and correlate retries with the same withdrawal identity. Calling an API `authorize` does not prove the upstream bank implements a temporary hold.
+
+Dispenser owns the hardware command contract and evidence about delivery. A separate durable withdrawal record, introduced when recovery is required, owns progress across all these boundaries. It must survive the customer taking their card and leaving.
+
+### 4. Prove exact-note feasibility by hand
+
+Consider one 500-unit note and three 200-unit notes, and a request for 600 units. Total cash is 1100, which exceeds the request. A greedy first choice of 500 leaves 100 that cannot be formed. The valid plan is three 200-unit notes.
+
+Now reduce the 200-unit count to two. Total cash is still 900, but 600 is impossible with the available notes. Divisibility by 100 and enough total cash are both insufficient.
+
+| Inventory | Request | Plan / result |
+|---|---:|---|
+| 500 x 1; 200 x 3 | 600 | 200 x 3 |
+| 500 x 1; 200 x 2 | 600 | Reject; no exact plan |
+| 500 x 1; 200 x 3 | 900 | 500 x 1 plus 200 x 2 |
+| Any valid inventory | 0 or negative | Reject before planning |
+
+This exercise explains why a denomination chain must not decrement counts while discovering whether the remainder is feasible. Compute an immutable plan first; reserve that complete plan under the inventory boundary.
+
+### 5. Draw and narrate a successful withdrawal
+
+Draw Session on the left, CashInventory and BankPort in the middle, and Dispenser on the right. Add withdrawal W1 above the arrows. Say: “One business operation has several external steps; I will not create a new identity for each retry.”
+
+Trace a 600-unit withdrawal using the first inventory. Validate authentication and amount, plan three 200 notes, reserve those notes, then request authorization for W1. Persist enough journal state before commanding hardware so a restart can discover whether a command may already have been sent.
+
+After definite full delivery, commit note consumption and capture funds according to the bank contract. Retain a pending settlement record if capture is unresolved. The customer session can finish, but the operation remains recoverable until its financial and physical facts agree.
+
+### 6. Read `planWithdrawal` line by line
+
+The state guard answers whether this operation is legal now. It does not prove account funds or note availability. Keeping these checks distinct produces better error handling and tests.
+
+The amount guard rejects nonpositive amounts, values over the configured limit and unsupported increments. The configured unit must be positive so the remainder calculation is defined. Authorization limits and currency validation are also part of the trusted service contract.
+
+`inventory.snapshot()` supplies immutable counts available for planning. `planner.exact` must respect upper bounds on each denomination and leave counts unchanged when no plan exists. It should return an explicit absent result rather than a partially successful list of notes.
+
+The surrounding withdrawal flow reserves the returned plan before another event can consume it. The example states one terminal serialization boundary for planning and reservation. Moving the reservation to an unrelated later thread would invalidate that guarantee.
+
+The method is intentionally not a complete withdrawal implementation. Its return value is a feasible proposal, not proof of bank authorization or physical cash delivery. Java remains illustrative and has not been executed.
+
+### 7. Separate definitive failure from uncertainty
+
+| Evidence | Permitted recovery | What not to infer |
+|---|---|---|
+| Bank definitively rejects authorization | Release note reservation; never dispense | Authentication was not necessarily invalid |
+| Dispenser confirms no notes delivered | Release/reverse funds according to bank contract and release notes | A different earlier command may still need its own record |
+| Dispenser confirms all notes delivered | Finalize consumption and settle the same withdrawal | A capture timeout does not undo cash delivery |
+| Partial delivery evidence | Record actual denomination counts and reconcile amount | Do not assume full amount or zero |
+| Command acknowledgement missing | Retain unknown state and reconcile | Silence is not proof that dispensing never happened |
+
+An authorization timeout also needs reconciliation. Before dispensing, establish the bank outcome; meanwhile preserve or explicitly manage the reservation and the authorization-release obligation. Do not treat every network exception as a clean rejected withdrawal.
+
+### 8. Answer the difficult follow-ups
+
+**“Does a unique command ID guarantee one physical dispense?”** “Only if the device protocol persists and deduplicates that ID with a known retention contract. If the hardware cannot do that, the application must treat an uncertain send conservatively and recover from device evidence.”
+
+**“What if power fails immediately after notes leave?”** “The durable operation identifies the command and reserved plan, but a journal alone is not proof of actual delivery. Recovery combines device counters/sensors and bank state. I do not automatically dispense again.”
+
+**“Why use State?”** “Operations differ by session state: withdraw before authentication and insert another card while dispensing must be rejected. I start with a transition table, then use State classes only if the behavior warrants them.”
+
+**“Why is the note planner not payment logic?”** “It solves a bounded resource-combination problem. Keeping it pure lets me test exact feasibility independently of credentials, bank availability and physical delivery.”
+
+### 9. Rehearse with exact test expectations
+
+Capture note counts, reservations, bank-call count and dispenser-call count before each test. Invalid session and amount tests should make no bank or hardware call. An impossible plan changes no counts. An authorization rejection never reaches the dispenser. A duplicate delivery event changes inventory at most once.
+
+For partial delivery, use a fixture where a request for three 200 notes delivers only two. Record 400 units of evidence and a pending reconciliation state; do not settle the full 600 or issue another 600-unit command. The exact banking adjustment remains dependent on the bank's agreed protocol.
+
+**Closing script:** “My design separates permission, account funds, note feasibility and physical delivery. I reserve a complete plan and keep one durable withdrawal identity. Definitive failure can release resources, while unknown or partial delivery needs evidence-based reconciliation. I would test the pure planner and state guards first, then inject failure before and after every external call.”
+
+**Ready to move on:** solve the two 600-unit denomination fixtures and explain why ending a card session cannot delete an unresolved withdrawal record.

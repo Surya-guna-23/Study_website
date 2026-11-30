@@ -109,6 +109,8 @@ Suppose change due is 6 and the bank has one 4-unit coin and two 3-unit coins, b
 
 ## Requirements, assumptions, and invariants
 
+Use [Complete worked interview lesson](#complete-worked-interview-lesson) for the full escrow, state and physical-delivery explanation.
+
 - One active customer session; fixed product slots and integer minor-unit prices.
 - Accept a configured set of coin denominations; reject unsupported coins before crediting them.
 - Keep inserted coins in escrow until a purchase succeeds; cancellation can return those same coins.
@@ -262,3 +264,104 @@ Greedy largest-coin-first is not correct for arbitrary denominations and bounded
 8. **What proves a good test suite?** Inject sold-out, exact-change failure, definite motor failure, unknown acknowledgement and partial delivery. Assert stock, escrow, liabilities and session state, not just printed output.
 
 **Final practice:** draw a state transition before naming a pattern, explain the 65/100 purchase, reject one unfulfillable change request, and finish with the unknown-motor case.
+
+## Complete worked interview lesson
+
+### 1. Tell the whole purchase story
+
+A customer selects a product costing 65 minor units and inserts coins totaling 100. The machine must have the product and a way to return 35. Enough credit is only one precondition. If it has no suitable change, it should not dispense first and discover the problem afterward.
+
+The purchase spans customer money, product inventory, change inventory and a physical motor. These are separate resources. A software exception cannot pull a delivered product back into the machine.
+
+**Opening script:** “I will define which inputs are legal in each state, keep customer coins in escrow until the outcome is known, and prepare both stock and change before issuing a physical vend command.”
+
+### 2. Agree on the state/event table
+
+| State | Accepted events in this model | Rejected or deferred events |
+|---|---|---|
+| IDLE | Begin selection/funding session | Vend without a selected funded product |
+| COLLECTING | Insert supported coin, change selection, prepare vend, cancel | Unsupported coin or invalid slot |
+| DISPENSING | Correlated device outcome / recovery event | New purchase input or unconditional cancellation |
+| OUT_OF_SERVICE | Authorized maintenance and reconciliation | Ordinary sale inputs |
+
+Selection alone may be recorded before funding, but it does not authorize a vend. The existing Java guard requires COLLECTING and a selected slot. Agree how the UI begins a session rather than making constructors silently dispense or refund.
+
+The PDF introduces state-dependent behavior, and its printed example uses different state names. The four-state lifecycle and escrow model here are original simplifications. They are not a claim that the PDF implements hardware-safe recovery.
+
+### 3. Explain the objects and money ownership
+
+Machine owns current state, selected slot and session credit. Inventory owns product counts and reservations. ChangePlanner calculates exact coin combinations without consuming them. Dispenser performs the physical action through an explicit outcome contract.
+
+Escrow is customer money held separately until settlement. The existing coin bank is machine money available to make change. In this teaching model, change planning uses the bank, while cancellation before dispensing returns the same escrowed coins. Hardware that immediately mixes coins into the bank needs a different refund contract.
+
+A VendPlan is neither a completed purchase nor a lock. It describes the chosen product, price and coin combination. Game-like pure calculation ends here; the coordinator must reserve resources before allowing another event to use them.
+
+### 4. Draw and speak in four passes
+
+First draw the four states and label accepted events. Say: “State answers whether an operation is legal now; it does not calculate change.”
+
+Second draw escrow and coin bank as separate boxes. Say: “Cancellation before dispensing can return the customer's coins because I have not yet treated them as revenue.”
+
+Third draw `prepare -> reserve -> journal -> motor`. Put VendPlan before reserve and vend ID V1 before the motor. Say: “A read-only plan is useful but not authoritative until the resources are claimed.”
+
+Fourth draw product-success/change-failure as its own branch. Say: “The customer has received the item, so the remaining obligation is change owed, not a reason to vend another item.”
+
+### 5. Work a purchase with real counts
+
+Product A1 costs 65. Stock starts at two. Escrow contains 100, and the bank has one 25 coin and two 10 coins. A valid change plan for 35 is one 25 plus one 10.
+
+| Stage | Stock | Escrow | Change bank / obligation |
+|---|---|---|---|
+| Before prepare | 2 available | 100 held | 25 x 1, 10 x 2 |
+| After pure prepare | Unchanged | Unchanged | Unchanged; proposal only |
+| After reservation | One unit reserved for V1 | Still held | 25 x 1 and 10 x 1 reserved |
+| After confirmed product and change delivery | 1 remaining | Settled, no session credit | Reserved change consumed; inserted coins transferred according to hardware |
+| Final | Ready for another session | 0 | Net retained value from this sale is 65 |
+
+The aggregate money check is 100 received minus 35 returned equals 65 retained. Do not confuse that value equation with denomination counts: moving escrow to the bank changes which coin types are physically present.
+
+For a failed exact-change exercise, use change due 6, with one 4 coin and two 3 coins. Greedy largest-first gets stuck at remainder 2; the valid plan is 3 plus 3. With only one 3 coin, the same request is impossible. A correct bounded planner respects counts and does not mutate them while searching.
+
+### 6. Explain the preparation method
+
+The first guard checks lifecycle and selection. The inventory lookup must operate on a validated slot; unknown slot handling belongs in the service or inventory contract and must not become an accidental null dereference.
+
+Stock is checked before money is consumed. Credit is compared with a positive price snapshot, not a price that can change during hardware I/O. If prices may be updated by maintenance, serialize that update or version the accepted price.
+
+Subtraction occurs only after confirming `credit >= price`, so change is nonnegative. For zero change, the planner should return an empty successful coin plan, not absence. An absent plan means infeasible change.
+
+The method returns without changing inventory, escrow, credit or machine state. A test should compare snapshots before and after both successful and failed preparation. The subsequent event-loop operation reserves the plan before any other event can consume its resources.
+
+The Java remains an excerpt. It intentionally leaves hardware commands and durable recovery out of this pure method; it is not a runnable machine implementation and has not been executed.
+
+### 7. Understand cancellation and partial outcomes
+
+Before DISPENSING, cancellation can snapshot escrow, prepare the refund action and clear the session only according to a successful refund/accounting contract. Clearing credit first and then calculating refund produces zero; changing state in a constructor can hide this ordering bug.
+
+Once a motor command may have executed, cancellation is no longer a simple “return all coins.” A timeout could mean the product was delivered but acknowledgement was lost. Preserve V1 and stop ordinary sale input until the outcome is resolved.
+
+| Evidence | State/accounting response |
+|---|---|
+| Definite no-product delivery | Release stock/change reservations and return escrow under the agreed contract |
+| Product and change delivered | Finalize once and return to IDLE |
+| Product delivered, change not delivered | Record change owed; do not dispense again or refund the whole price automatically |
+| Product outcome unknown | Retain journal; reconcile hardware evidence; disable conflicting sales |
+| Refund outcome unknown | Retain refund obligation instead of declaring cancellation financially complete |
+
+### 8. Explain patterns through requirements
+
+State is justified because `insertCoin`, `cancel` and `vend` have different legality in different lifecycle states. Start with a table and guarded methods; separate State classes should make these rules easier to see, not scatter transitions across constructors.
+
+Strategy is a different abstraction: it can replace one change-planning algorithm with another. It does not decide whether the current customer is permitted to vend. Adapter isolates the hardware protocol, but a mock returning SUCCESS does not validate real hardware behavior.
+
+Avoid a product subclass for every SKU. Price, name and slot are data. Introduce behavioral polymorphism only if product handling genuinely differs, such as a separately specified refrigerated or age-restricted workflow.
+
+### 9. Run a verbal failure test
+
+“I selected A1 and inserted 100. The planner found 35 change, but preparation did not mutate anything. After reserving, the product delivered and change failed. I now owe 35; I do not owe a second product and I cannot pretend the whole sale never happened. V1 retains the evidence and liability until recovery completes.”
+
+For tests, assert stock, escrow, reserved coins, change liability and state. A test that checks only the printed product name misses most of the interesting errors. Maintenance must also be tested: refilling a reserved slot or changing coin counts during a vend must not invalidate an already issued command.
+
+**Closing script:** “I separated legality, planning, reservation and physical delivery. Escrow makes early cancellation simple, while uncertain delivery requires a durable operation record. I can explain the exact coin counts for success and the liability after partial success. The first code I would implement is the pure preparation method and its rejection-preserves-state tests.”
+
+**Ready to move on:** explain the 65/100 accounting, solve the 4/3 change counterexample, and distinguish a state transition from a constructor side effect.

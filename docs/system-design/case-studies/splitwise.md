@@ -98,6 +98,8 @@ After B settles 33 to A, balances are A +33, B 0, C -33. The total is still zero
 
 ## Requirements, assumptions, and invariants
 
+Continue to [Complete worked interview lesson](#complete-worked-interview-lesson) for a full expense, settlement and correction explanation.
+
 - A group records expenses paid by one member, with equal, exact-amount, or percentage allocation.
 - All participants and the payer must belong to the group; the payer may or may not consume a share.
 - Use integer minor units and one currency per group; do not add unlike currencies.
@@ -164,14 +166,14 @@ If the process crashes mid-write, the database transaction commits all postings 
 
 ```mermaid
 flowchart LR
-  Expense["A pays 100 minor units for A, B, C"] --> Shares["Explicit shares: A 33, B 33, C 34"]
-  Shares --> Credit["A credit = 100 - 33 = 67"]
-  Shares --> Debits["B debit 33; C debit 34"]
-  Credit --> Check["Signed sum: 67 - 33 - 34 = 0"]
+  Expense["A pays 100 minor units for A, B, C"] --> Shares["Stable order: A 34, B 33, C 33"]
+  Shares --> Credit["A credit = 100 - 34 = 66"]
+  Shares --> Debits["B debit 33; C debit 33"]
+  Credit --> Check["Signed sum: 66 - 33 - 33 = 0"]
   Debits --> Check
 ```
 
-The example uses integer minor units and an explicit remainder assignment to C. Any deterministic documented remainder rule is possible, but the allocated shares must sum exactly to the paid amount. The ledger records facts; simplified settlement suggestions are a derived view, not replacement expense history.
+The example uses integer minor units and gives the remainder to A, the first participant in the stable order, matching the Java helper and worked runtime. Other documented deterministic rules are possible, but one exercise must use one rule consistently. The ledger records facts; simplified settlement suggestions are a derived view, not replacement expense history.
 
 **Checkpoint:** replaying an expense ID must not add another credit. Reject shares that total 99 or 101 for a payment of 100, and do not hide rounding loss in floating-point balances.
 
@@ -249,3 +251,102 @@ List<Share> equalShares(long total, List<String> orderedMembers) {
 **Test oracles:** 100/3 gives 34+33+33; a total smaller than participant count allows zero shares; sum of postings is always zero; an identical retry adds zero entries; a conflicting retry changes nothing; settlement moves debtor toward zero without changing expense records.
 
 **Final rehearsal:** calculate the full expense and settlement aloud, explain each sign, then introduce Strategy and persistence only after the arithmetic is clear.
+
+## Complete worked interview lesson
+
+### 1. Explain the problem without classes
+
+A pays for a shared expense. The application records what each person consumed and how much they should receive or owe. It is not necessarily moving money: recording “B owes A” and executing a bank transfer are different operations.
+
+The payer may also consume part of the expense. Crediting A the full payment without debiting A's own share overstates what everyone else owes A. The simplest way to avoid this confusion is to write both sides of the expense before calculating net balances.
+
+**Opening script:** “I separate allocation from accounting. A split rule assigns exact shares, and a ledger records balanced postings. A settlement changes the outstanding obligation without erasing the expense that created it.”
+
+### 2. Settle the money and membership rules
+
+| Ask | Baseline choice | Consequence |
+|---|---|---|
+| Can one group mix currencies? | No | Never add 100 cents of one currency to 100 of another |
+| Can the payer be outside the consumers? | Yes, but still an authorized group member | Do not invent a share for the payer |
+| Are zero shares allowed? | Yes when total is smaller than participant count | Nonnegative is different from strictly positive |
+| How are remainder units assigned? | First participants in stable order | Identical requests reproduce identical shares |
+| Can an expense be edited? | Reversal plus replacement | Preserve the original accounting evidence |
+| Does “settled” prove a bank payment? | Only under an explicitly integrated payment protocol | A recorded manual settlement is a user-reported event |
+
+Validate unique participant IDs. A list containing A twice is not two distinct consumers. Keep the stable order in the accepted expense or derive it canonically; a hash map's incidental iteration order is not a business rounding rule.
+
+### 3. Draw the objects after proving the arithmetic
+
+Draw Expense with ID E1, payer A, total 100 and shares A=34, B=33, C=33. Draw SplitPolicy to its left and Ledger to its right. Say: “The strategy proposes shares; the ledger does not need to know whether they came from equal, exact or percentage allocation.”
+
+Add ExpenseService above them. It validates membership, currency, amount and command identity, then builds postings and requests one append. Do not allow each User object to update its own balance independently: the expense invariant spans several members.
+
+Finally draw a balance view below Ledger. Say: “The view summarizes committed history. It is not the only evidence that an expense happened.”
+
+### 4. Work every posting and sign
+
+Positive balance means a member should receive money. Negative means a member owes money. For A paying 100 shared by A, B and C:
+
+| Posting | A | B | C | Sum |
+|---|---:|---:|---:|---:|
+| Record payer contribution | +100 | 0 | 0 | +100 |
+| Debit A's share | -34 | 0 | 0 | -34 |
+| Debit B's share | 0 | -33 | 0 | -33 |
+| Debit C's share | 0 | 0 | -33 | -33 |
+| Net committed expense | +66 | -33 | -33 | 0 |
+
+The individual rows are prepared together; the ledger must not publish the temporary +100 state before the matching debits. The zero-sum invariant applies to the complete expense batch.
+
+B then pays A 33. Record B +33 and A -33. The new balances are A +33, B 0, C -33. B's debt decreased, so B's negative balance moves toward zero. Reversing these settlement signs would increase the debt instead of settling it.
+
+### 5. Read equal allocation line by line
+
+For total 100 and count 3, integer division gives base 33 and remainder 1. Give every participant 33, then give one extra unit to the first remainder-count participants. That produces 34, 33, 33 and exactly conserves 100.
+
+For total 2 and three participants, base is 0 and remainder is 2. The result is 1, 1, 0. Rejecting the zero share would make a valid small expense impossible to represent under the chosen rule.
+
+`List.copyOf(result)` prevents callers from changing the accepted allocation after validation. The service still checks that the incoming member list is non-null, distinct, stable and authorized, as stated in the helper's surrounding contract.
+
+The method is O(P) for P participants and stores P shares. It is a pure allocation helper, not a transaction. `Ledger.appendOnce` is where identity and the complete posting batch must become durable together.
+
+For percentages, represent the agreed precision exactly, such as basis points totaling 10,000. Compute allocations with checked or arbitrary-precision intermediate arithmetic, apply a documented residual-unit rule and validate the final sum. Integer output does not make unchecked intermediate multiplication safe.
+
+### 6. Explain idempotency before retries
+
+Suppose E1 is accepted but the client loses the response. Replaying E1 with the same payer, currency, total, shares and group returns the existing expense and adds no postings. Replaying E1 with total 101 is a conflict, not a correction.
+
+The fingerprint must include the canonical business payload, not only total amount. Two different participant lists with the same total are different expenses. Store the request identity in the same transaction as expense and postings so a crash cannot leave an accepted expense with no deduplication evidence.
+
+If the application uses materialized balances, update them in the same transaction or treat them as versioned projections that can be rebuilt. A fast but stale balance is not permission to rewrite ledger history.
+
+### 7. Correct an expense without deleting history
+
+Assume E1's total should have been 120. Append a reversal linked to E1, cancelling its original postings, then append a replacement expense with validated 40/40/40 shares. If the user expects an edit to appear atomically, reversal and replacement must commit together.
+
+Replaying the correction should not append a second reversal. Give the correction its own immutable identity and record what it supersedes. Do not simply change E1.total while leaving its old shares and balances behind.
+
+Corrections after settlements require clear product rules. Preserve the settlement facts and recompute the remaining obligations; never pretend a recorded transfer did not occur because an expense was edited later.
+
+### 8. Explain simplification and patterns honestly
+
+With A owing B 10 and B owing C 10, netting can suggest A pays C 10. That preserves net balances but changes who is asked to pay whom. Some users expect pairwise provenance, so make simplification a derived optional view.
+
+A greedy debtor-creditor matching algorithm can produce a valid settlement proposal. It does not generally prove that the number of transfers is globally minimal. State which result you promise before selecting the algorithm.
+
+Strategy is useful for allocation because equal, exact and percentage policies vary independently of ledger posting. A repository supplies persistence, but its transaction contract is what protects balanced writes. No pattern name replaces arithmetic validation.
+
+### 9. Use tests that reveal incorrect accounting
+
+| Exercise | Required answer |
+|---|---|
+| Equal 100 across A, B, C | 34, 33, 33 using this guide's order |
+| Shares sum to 99 for total 100 | Reject with no ledger change |
+| Payer A not among B/C consumers | Credit A; debit only B and C |
+| Identical E1 replay | Zero additional postings |
+| Conflicting E1 replay | Error; original history unchanged |
+| B settles 33 to A after the worked expense | A +33, B 0, C -33 |
+| Checked sum would overflow | Reject, never wrap to a plausible balance |
+
+**Closing script:** “I derived the postings before choosing classes. Allocation conserves every minor unit, the payer's own share is accounted for, and every committed expense sums to zero. IDs prevent duplicate posting, corrections preserve history, and simplification remains a view. I would test these invariants before optimizing balance reads.”
+
+**Ready to move on:** explain the sign of each settlement posting, calculate 2 split three ways, and distinguish a corrected expense from a retried request. No new upstream-source or Java-execution claim is made by this original lesson.

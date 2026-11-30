@@ -5,6 +5,8 @@ description: A beginner guide to turns, move validation, and terminal game state
 
 # Tic Tac Toe
 
+**Long-form study:** [Complete worked interview lesson](#complete-worked-interview-lesson). Follow the roadmap first, then use this explanation to rehearse the diagram and code together.
+
 Build a two-player game where an invalid move never consumes a turn.
 **Model provenance:** the diagram, API, and Java excerpt below are original pedagogical models, not exact repository UML or copied implementations.
 
@@ -280,3 +282,117 @@ For concurrent clients, serialize commands per game; an unsynchronized method al
 | Two requests for the same turn | Only one accepted under a serialized per-game boundary |
 
 **Five-minute rehearsal:** 45 seconds of rules, 90 seconds of three boxes, 90 seconds of success/rejection traces, then 75 seconds of code ordering and optional extensions. Return to the first failed checkpoint rather than memorizing the entire source.
+
+## Complete worked interview lesson
+
+### 1. Start with a real interaction
+
+Two people choose X and O. X selects the top-left cell. The screen shows X there and asks O to move. O accidentally chooses that same cell. The game should explain the rejection and ask O again; it should not overwrite X or skip O. This small interaction gives you the most important invariant before you draw a class: an invalid request is not a completed turn.
+
+The application has input, game rules and presentation. Input converts text or clicks into coordinates. The domain accepts or rejects a move. Presentation displays the resulting snapshot. A renderer failure does not mean the accepted move should be submitted a second time.
+
+**Opening script:** “I will support two players on a three-by-three board. I will first show how we accept one valid move and reject one invalid move without changing the game. Then I will explain winning, drawing and future variations.”
+
+### 2. Ask questions that affect the code
+
+| Clarification | Our answer | What changes if the answer changes? |
+|---|---|---|
+| Who moves first? | X, assigned to the first player | Random selection becomes a setup policy, not a special rule in `Board.place` |
+| Is the board fixed? | 3 by 3 | Full-line N-by-N needs different scan lengths; K-in-a-row needs different win rules |
+| Does a bad input use a turn? | No | The UI retries the same player |
+| Can marks be moved or overwritten? | No | Undo needs an explicit reverse operation, not ordinary placement |
+| What happens after a win? | Game is terminal | Starting again constructs or explicitly resets a game |
+| Do we need multiplayer networking? | Not initially | Add authenticated commands and per-game serialization later |
+
+The two player IDs must be distinct, and their assigned marks must differ. Validate setup once so every move can rely on those facts. A `turn` index is meaningful only while the player collection retains a fixed order.
+
+### 3. Object responsibilities without jargon
+
+**Player answers “who?”** It holds identity and mark. It does not read console input, decide whose turn it is, or declare itself the winner.
+
+**Board answers “what is on the grid?”** It owns cells and the used-cell count. It exposes queries such as bounds, vacancy, full and completed line. It must not hand out its mutable array for arbitrary callers to modify.
+
+**Game answers “may this action happen now?”** It owns player order, turn and terminal status. It checks the current player and coordinates the Board calls. The invariant spans both objects, so separate classes do not imply separate independent transactions.
+
+The PDF's extracted pages 2-4 discuss piece symbols, playing pieces, Board, Player and game orchestration. This guide deliberately represents two fixed marks simply instead of requiring subclasses whose only distinction is X versus O. That is a simpler teaching model, not an exact reproduction of the PDF diagram.
+
+### 4. Build the whiteboard while speaking
+
+1. Draw nine cells and label `(0,0)`. Say: “This is zero-based input; row and column range from zero through two.”
+2. Draw Board around the cells, with `place`, `winsAt` and `full`. Say: “Board owns occupancy and the queries derived from occupancy.”
+3. Draw two Player boxes with IDs A/B and marks X/O. Say: “A caller supplies identity, not an arbitrary mark that can impersonate the other player.”
+4. Draw Game above them with `turn` and `status`. Say: “This object decides whether a placement is allowed at this point in the match.”
+5. Write `guards -> place -> win -> draw -> next`. Say: “The order is part of correctness. If I rotate early, a rejected input can skip a player.”
+
+At this point the first class diagram is complete. Add a UI box only to show that parsing happens outside the domain. Do not make the diagram larger merely to use a named design pattern.
+
+### 5. Trace the whole match state
+
+| Request | Result | Used cells | Next player / status |
+|---|---|---:|---|
+| A: `(0,0)` | Place X | 1 | B, ACTIVE |
+| B: `(1,0)` | Place O | 2 | A, ACTIVE |
+| A: `(0,1)` | Place X | 3 | B, ACTIVE |
+| B: `(0,0)` | Occupied; reject | 3 | B, ACTIVE |
+| B: `(1,1)` | Place O | 4 | A, ACTIVE |
+| A: `(0,2)` | Complete top row | 5 | WON; no next turn |
+| B: `(2,2)` | Reject terminal game | 5 | WON remains |
+
+Read every row aloud as a method trace: `Game.move` checks status, player, bounds and vacancy; `Board.place` changes occupancy; `winsAt` and `full` evaluate; only a nonterminal accepted move changes turn. This is more convincing than saying “the Game class manages everything.”
+
+For a true draw, use the accepted sequence X `(0,0)`, O `(0,1)`, X `(0,2)`, O `(1,1)`, X `(1,0)`, O `(1,2)`, X `(2,1)`, O `(2,0)`, X `(2,2)`. The final rows are `X O X`, `X O O`, `O X X`; there is no complete line. Contrast this with the earlier ninth-move-win picture, where both `winsAt` and `full` are true.
+
+### 6. Understand the Board algorithm
+
+Only a line through the newly placed mark can become a new winning line. Any line that does not include that cell was unchanged by the move. Therefore scan its row, its column, and a diagonal only when the cell belongs to that diagonal.
+
+This original method belongs inside the earlier Board model. `cells` is a square `char[][]`, an empty cell is `\0`, and the caller supplies an in-bounds occupied coordinate after a successful placement. It is illustrative Java, not a separately compiled implementation.
+
+```java
+boolean winsAt(int row, int col) {
+  char mark = cells[row][col];
+  if (mark == '\0') return false;
+  int size = cells.length;
+  boolean rowComplete = true;
+  boolean columnComplete = true;
+  boolean mainComplete = row == col;
+  boolean otherComplete = row + col == size - 1;
+  for (int offset = 0; offset < size; offset++) {
+    rowComplete &= cells[row][offset] == mark;
+    columnComplete &= cells[offset][col] == mark;
+    mainComplete &= cells[offset][offset] == mark;
+    otherComplete &= cells[offset][size - 1 - offset] == mark;
+  }
+  return rowComplete || columnComplete || mainComplete || otherComplete;
+}
+```
+
+`rowComplete` and `columnComplete` begin true and become false when any cell differs. A diagonal flag begins false when the placed cell is not on that diagonal; later checks cannot make it true again. `otherComplete` uses `size - 1 - offset` to walk the opposite diagonal. The loop examines O(N) cells for an N-by-N board, while storage remains O(N²).
+
+Now revisit `Game.move`: `place` must increment `used` exactly once, and `full` should compare it with the board capacity. If external code can erase or overwrite cells without updating `used`, the draw detector becomes wrong. Encapsulation protects an actual invariant here; it is not just making fields private for style.
+
+### 7. Explain failure and concurrency honestly
+
+The baseline expects Board operations to be deterministic in-memory operations after validation. It does not call payment services, write files or invoke user callbacks halfway through placement. If arbitrary failures can occur during evaluation, prepare a candidate board and publish after evaluation as in Chess, or explicitly roll back every mutated field.
+
+Two network requests can both observe “A to move” if the check and write are unprotected. Serialize the complete command per Game, including status, turn, vacancy, placement and evaluation. Locking only `Board.place` is insufficient because turn ownership lives in Game.
+
+For network retries, record request ID, expected game version and result. A retry of the same accepted command should return its original result, not fail with “occupied” and leave the client unsure whether its first move succeeded. This is an optional online protocol, not functionality provided by the small local method.
+
+### 8. Defend the small design
+
+**“Where is the design pattern?”** “The primary decision is aggregate ownership. There is no requirement for a pattern per problem. I would extract a win-rule Strategy only when two rule sets actually need to coexist.”
+
+**“Why not counters?”** “For three cells, a scan is easy to verify. Counters can reduce full-line evaluation to constant work but require row, column and diagonal bookkeeping. Undo, replay and reset must update every counter consistently.”
+
+**“Why not a Singleton Game?”** “One match is not the only match in the application. A global Game prevents independent tests and multiple rooms. Construct one aggregate per match.”
+
+### 9. Practice with observable answers
+
+Before checking any return value, capture the board, used count, current player and status. For wrong player, occupied square, `(-1,0)` and `(3,0)`, compare all four after rejection. Testing only an exception misses a method that throws after changing turn.
+
+Then test every row and column, both diagonals, a legal draw, the last-cell win and a post-terminal move. Reset fixtures between tests rather than reusing a half-finished game with an uncertain turn.
+
+**Closing script:** “I chose three small objects and one command boundary. Invalid moves change nothing; accepted moves place exactly once; victory is checked before a draw; turn advancement occurs only if play continues. My design stays simple because the rules are simple, and I can point to the requirement that would justify each extension.”
+
+**Ready to move on:** implement the two critical methods without console input, explain why the last move limits which lines need checking, and reproduce the state table from memory.

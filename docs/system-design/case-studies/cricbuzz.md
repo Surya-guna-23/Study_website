@@ -95,6 +95,8 @@ Example events: legal dot, wide worth one extra, legal four, legal single, legal
 
 ## Requirements, assumptions, and invariants
 
+For the complete scoring and interview walkthrough, see [Complete worked interview lesson](#complete-worked-interview-lesson).
+
 - Start with one limited-overs innings, two teams, and an authoritative scoring input.
 - Each delivery has an immutable event ID, innings sequence, batter runs, extras, legality, and optional wicket details.
 - Team runs equal batter runs plus extras; a wide/no-ball does not increment legal-ball count.
@@ -247,3 +249,102 @@ For durability, persist the event, projection version, and notification outbox i
 **Test oracles:** seven events with one wide yield six legal balls; identical retry does not advance sequence; conflicting duplicate changes nothing; E3 before E2 is not scored; observer failure leaves the accepted version intact; correction replay updates every affected projection or reports an invalid downstream event.
 
 **Final rehearsal:** score the seven-event over by hand, draw one authority with two observers, then explain a duplicate, a gap and a correction as three different operations.
+
+## Complete worked interview lesson
+
+### 1. Begin with the scorekeeper, not the scoreboard
+
+A scorer records a delivery. The application updates team score, relevant batter/bowler statistics, legal-ball count and match state, then publishes a scorecard to several consumers. A screen is a consumer of the result, not an independent authority permitted to add runs again.
+
+A delivery event and a legal ball are not the same unit. A wide is an event worth recording, but it does not use one of the six legal balls in an over. Likewise, a team run is not always a batter run because extras contribute to the team.
+
+**Opening script:** “I will accept ordered, uniquely identified scoring events, reduce each accepted event into one authoritative scorecard, and notify observers only after that result is committed.”
+
+### 2. State the supported cricket rules
+
+| Question | Teaching boundary | Why it matters |
+|---|---|---|
+| Who supplies the event? | An authorized scoring source | Random simulated results are not authoritative match data |
+| Which match format? | One limited-overs innings initially | Format limits should be explicit configuration |
+| Are extras represented? | Separately from batter runs | Team and player totals diverge |
+| Does every dismissal credit the bowler? | No | Dismissal type affects the projection |
+| Are corrections permitted? | Yes, with new revision identity | A conflicting duplicate is not silently accepted |
+| Are all cricket laws implemented here? | No | Complex dismissal, strike and competition rules need an explicit rules specification |
+
+The existing source audit covers only the named delivery and batting-update files. This original event protocol is more detailed than that random demonstration and does not claim a complete cricket rules engine or fresh review of uninspected files.
+
+### 3. Give identity, sequence and version different meanings
+
+**Event ID** answers whether this business fact has already been accepted. It detects replay. **Sequence** answers where the event belongs within the innings. It prevents E3 being applied before E2. **Score version** identifies the published projection a consumer is viewing.
+
+These values can coincide in a simple append-only example, but they need not remain interchangeable after revisions or checkpoint rebuilds. State their scopes, including match and innings, so identical local IDs from two innings cannot collide.
+
+The payload must carry enough information for supported rules: batter runs, extras category/amount, legality and dismissal metadata where applicable. Validate contradictory combinations rather than accepting any arbitrary `legal` boolean as trustworthy scoring evidence.
+
+### 4. Draw one writer and several readers
+
+Draw DeliveryEvent entering Scorer. Put accepted IDs and expected sequence inside Scorer. Draw a pure `reduce(oldScore, event)` operation that produces a new Scorecard. Connect Scorer to two observers such as a live scoreboard and commentary feed.
+
+Say: “Both observers receive the same committed version. Neither observer updates the authoritative score.” Add an outbox or delivery queue only if restart-safe publication is required; Observer alone can be synchronous and non-durable.
+
+This diagram shows the primary ownership rule. Giving the batting observer and bowling observer independent authority to mutate a shared score would make an exception halfway through notification leave inconsistent totals.
+
+### 5. Score seven events by hand
+
+Assume no wickets and ordinary legal deliveries except the one stated wide. The wide has one extra and no additional running. Keep these assumptions narrow so the arithmetic is not confused with more complex strike laws.
+
+| Event | Bat runs | Extras | Legal ball? | Team total | Legal balls | Overs display |
+|---|---:|---:|---|---:|---:|---|
+| E1 | 1 | 0 | Yes | 1 | 1 | 0.1 |
+| E2 | 0 | 1 wide | No | 2 | 1 | 0.1 |
+| E3 | 0 | 0 | Yes | 2 | 2 | 0.2 |
+| E4 | 4 | 0 | Yes | 6 | 3 | 0.3 |
+| E5 | 2 | 0 | Yes | 8 | 4 | 0.4 |
+| E6 | 0 | 0 | Yes | 8 | 5 | 0.5 |
+| E7 | 1 | 0 | Yes | 9 | 6 | 1.0 |
+
+The result is nine team runs, eight batter runs, one extra, six legal balls and seven delivery events. Store legal balls as an integer. Fourteen legal balls display as `2.2`, meaning two overs and two balls, not the decimal number 2.2 used in arithmetic.
+
+If explaining strike, separate ordinary odd-run swaps from the end-of-over swap. On the final ordinary one-run delivery, those two swaps can cancel each other. Do not generalize “odd total runs always swaps strike” to wides, dismissals or all exceptional deliveries without the appropriate rules.
+
+### 6. Read `accept` in its actual order
+
+The first lookup is by event identity. If an identical event was accepted earlier, return its recorded historical result. Looking at sequence first would incorrectly reject legitimate replays merely because the current expected sequence has advanced.
+
+If the ID exists with a different payload, reject it. A scorer who changes a wicket needs a correction operation, not an exception to duplicate handling.
+
+For a new event, require the expected sequence, validate delivery semantics and run the pure reducer. A reducer exception must leave current score and next sequence unchanged. Only a validated new score is committed with accepted-event metadata.
+
+The method's monitor provides one in-process innings boundary. Durable ingestion must save event, projection version and publication intent transactionally. Notifications occur outside the critical mutation path so a slow subscriber does not become the scoring transaction.
+
+The replay result may be older than `currentScore()`. Document that distinction in the API rather than returning historical E1's result under a label claiming it is the current E7 score. The shown Java is illustrative and unexecuted.
+
+### 7. Treat replay, gaps and correction differently
+
+| Input situation | Correct action | Incorrect shortcut |
+|---|---|---|
+| E2 arrives twice with the same payload | Return E2's recorded result; no new run or ball | Increment counters twice |
+| E3 arrives before E2 | Reject or buffer outside the reducer | Score E3 now and hope E2 can be added later |
+| E2's payload changes under the same ID | Conflict | Treat changed content as an ordinary retry |
+| Authorized revision replaces E2 | Record revision and rebuild affected state | Adjust only the displayed team total |
+| Observer missed versions | Fetch snapshot or supported deltas | Guess the missing increments |
+
+A wicket correction can change which player was on strike, who came in next, and whether the innings had ended. Replaying later events may reveal that they no longer make sense. Surface that conflict to the authoritative scorer rather than inventing replacement batters or silently discarding evidence.
+
+### 8. Explain projection recovery and performance
+
+For a small innings, rebuilding from accepted events is straightforward. Larger histories can use checkpoints, but a correction before a checkpoint invalidates projections derived from that old history. A checkpoint must identify the event/revision state it represents.
+
+Immutable Scorecards make observer inputs stable. A consumer that stores the greatest accepted version can ignore repeated delivery of the same snapshot. If corrections can rebuild a score, publish a new monotonic projection version rather than asking clients to guess whether a smaller run total is stale.
+
+Use bounded queues or backpressure for slow consumers. Keeping one authoritative score does not mean storing an unbounded notification backlog in memory. Persistence and retention are explicit operational concerns, not features supplied by the Observer name.
+
+### 9. Practice and close
+
+Start with the seven-event table, then replay E2: the answer must remain nine runs and six legal balls after all events. Deliver E3 first to an empty scorer: sequence remains 1. Throw from an observer after E7: the committed score remains nine.
+
+For dismissal tests, record one supported run-out case and verify it does not blindly add a bowler wicket. Keep complex dismissal law and strike handling within the declared supported subset; the small event class alone does not make those rules correct.
+
+**Closing script:** “I separated event identity, innings ordering and score publication. The legal-ball counter explains why seven events can make one over. The scorer is the only writer, observers consume committed versions, and corrections replay dependent state rather than patch one counter. I would test duplicates, gaps and revisions as distinct operations before adding match-format extensions.”
+
+**Ready to move on:** derive the nine-run score without decimal-over arithmetic, and explain why a corrected wicket may invalidate later events rather than merely change one number.

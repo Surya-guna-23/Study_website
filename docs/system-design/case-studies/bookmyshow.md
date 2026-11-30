@@ -106,6 +106,8 @@ At exactly expiry, define the hold as expired (`now >= expiresAt`). A browser co
 
 ## Requirements, assumptions, and invariants
 
+Continue with [Complete worked interview lesson](#complete-worked-interview-lesson) for the full ownership, payment and recovery explanation.
+
 - Search by city, movie, and date; select one show and one or more seat IDs.
 - A physical seat may be booked for different non-overlapping shows; inventory is keyed by `(showId, seatId)`.
 - Seat lifecycle: `AVAILABLE → HELD → BOOKED`, with expiration or cancellation returning a hold to availability.
@@ -263,3 +265,103 @@ Persistent implementations need transactional show-seat updates and a booking re
 8. **What test reveals a stale release bug?** Let A expire, let B acquire, then send A's release. B's token and seat ownership must remain unchanged.
 
 **Five-minute rehearsal:** distinguish seat from show-seat, draw temporary ownership, trace both on-time and late payment, then defend coarse locking before proposing finer granularity.
+
+## Complete worked interview lesson
+
+### 1. Explain what the customer actually buys
+
+A cinema has a physical seat, but the customer buys the right to occupy it for a particular show. Seat 4 can be sold for an afternoon show and again for an evening show. The inventory key is therefore `(showId, seatId)`, not seat ID alone.
+
+Searching for a show and displaying a seat map do not reserve anything. The customer selects seats, obtains a temporary hold, pays, and receives a confirmed booking. A hold prevents another customer from buying during checkout, but it expires so abandoned checkouts do not block inventory forever.
+
+**Opening script:** “I will separate seat discovery, temporary ownership, payment and confirmed booking. The difficult case is payment succeeding after ownership has expired, so I will make the token and expiry part of the model from the start.”
+
+### 2. Clarify the rules that determine correctness
+
+| Question | Lesson contract | Design consequence |
+|---|---|---|
+| Can a group get only some requested seats? | No, all or none | Validate the complete set before assigning any seat |
+| How long does a hold live? | Five minutes in the example | Store an expiry from a trusted clock |
+| Is expiry inclusive? | Valid while `now < expiresAt` | At exact expiry, confirmation fails |
+| Does payment success always mean booking success? | No | Revalidate ownership at confirmation |
+| Can cleanup run late? | Yes | Live checks, not the timer alone, enforce expiry |
+| What happens to late successful payment? | Durable compensation workflow | Never take a newer buyer's seats |
+
+The hold duration is a chosen teaching policy. It is not an intrinsic property of a cinema or a guarantee verified from the source. The PDF provides catalogue and booking concepts; the owner-token, expiry and recovery protocol here deliberately goes further.
+
+### 3. Give each object one clear job
+
+Theatre, Screen, Movie and Show describe discovery. They help answer “which show is playing?” ShowInventory answers “who owns these show-seat slots now?” BookingService orchestrates checkout. PaymentPort translates payment-provider interaction. A Hold carries an attempt token, owner, seat set and expiry.
+
+The owner ID and hold token are not interchangeable. The same person can make attempt H1, let it expire, then create H2. A delayed H1 cancellation must not release H2 merely because both belong to that person.
+
+Do not expose mutable SeatSlot objects to catalogue or UI code. A public `setAvailable(true)` would bypass token checks, confirmed-booking rules and concurrency protection. The inventory owner must be the only writer.
+
+### 4. Draw the whiteboard in layers
+
+Draw Show with two SeatSlot boxes. Label both with show ID S1. Draw a second Show S2 referencing the same seat numbers but different ownership state. Say: “Physical layout can be shared; booking state cannot.”
+
+Add AVAILABLE, HELD and BOOKED beside S1. Put token H1 and expiry 10:05 inside HELD. Add BookingService and PaymentPort outside the inventory boundary. Say: “The lock protects a short state transition, not five minutes of customer interaction or provider latency.”
+
+Finish with a compensation arrow for a late successful charge. Say: “A successful charge is evidence about money, not permission to overwrite current seat ownership.” This is the moment the diagram becomes an explanation of failure behavior rather than a list of components.
+
+### 5. Walk through a successful checkout
+
+| Time | Operation | Seat 4 / seat 5 |
+|---|---|---|
+| 10:00:00 | A requests both seats | Both AVAILABLE |
+| 10:00:00 | Validate all and assign H1 | Both HELD by H1 until 10:05 |
+| 10:00:02 | Start payment P1 outside inventory boundary | Still HELD by H1 |
+| 10:00:04 | Provider confirms P1 | Money result known; seats not yet BOOKED |
+| 10:00:04 | Confirm H1 against trusted current time | Both BOOKED under one booking |
+| Later | Ticket email retries | Booking remains committed |
+
+If seat 5 was already held, the first operation must leave seat 4 AVAILABLE. The caller requested a pair, so a partial update violates the product contract even if each individual SeatSlot update is thread-safe.
+
+### 6. Trace the hidden late-payment case
+
+H1 expires at 10:05 while P1 is unresolved. At 10:05:01, B acquires H2 for the seats. At 10:05:02, A's P1 reports success. Confirmation checks both token and expiry and rejects H1. H2 remains intact.
+
+Record the late charge as requiring compensation. Request a refund with a stable refund identity and retain pending/unknown state until the provider confirms its result. “Refund requested” and “money refunded” are not the same state. A retry must not create repeated independent refunds.
+
+Even if nobody else has acquired the seats yet, an expired H1 is invalid under this contract. If the product wants to recover that purchase, explicitly acquire a fresh hold and define how it links to the already paid attempt. Do not silently extend expiry only on the happy path.
+
+### 7. Explain the acquisition code line by line
+
+The service validates a non-null request, authenticated owner, non-null seat list and IDs before entering the narrow excerpt. The method then rejects blank ownership, an empty selection or duplicate IDs. Duplicate IDs are not harmless: counting a seat twice can corrupt group-size or pricing calculations.
+
+The first loop checks every slot while the owning monitor is held. `availableAt(now)` means not booked and either unheld or held only by an expired token. Its precise expiry comparison must match confirmation.
+
+Only after the full set passes does `Hold.create` prepare the immutable selection and token. `List.copyOf` prevents the caller from changing the requested seat set after acceptance. The second loop assigns the same hold to every slot; assignments are assumed nonthrowing in-memory updates under this lock.
+
+The excerpt receives `now` to make tests deterministic. A production caller must obtain it from a trusted injected Clock inside the protected operation, not from a customer's request or an arbitrarily old timestamp captured before waiting for the lock.
+
+For confirmation, read time again under the authoritative boundary. Verify every slot still belongs to the matching live token, then persist both ownership and booking identity atomically. A lock on one JVM does not provide this guarantee across application replicas.
+
+### 8. State the lock and persistence contract
+
+A single lock per show is a understandable first implementation. It serializes short seat operations, while different shows proceed independently. Finer-grained seat locks can improve contention, but all multi-seat requests must acquire locks in a stable order to avoid deadlock.
+
+Sorted locks alone do not provide all-or-none semantics. The code still must validate every selected seat before changing any, check tokens on release, and keep booking persistence consistent. A database implementation can use conditional row updates and a transaction over the requested seat set and booking record.
+
+Keep payment outside that transaction. Persist a payment attempt before calling the provider, then reconcile using the same attempt identity after a crash or timeout. An outbox makes ticket delivery retryable; it does not make the payment provider part of the database transaction.
+
+### 9. Practice tests and interview answers
+
+| Test | Exact oracle |
+|---|---|
+| Request seats 4 and 5 when 5 is unavailable | Neither seat changes ownership |
+| Confirm one instant before expiry | May succeed if the token still owns all seats |
+| Confirm exactly at expiry | Reject under the stated strict boundary |
+| Release H1 after H2 acquired the seat | H2 remains unchanged |
+| Replay confirmed checkout | Return its existing booking; no second charge or ticket identity |
+| Ticket delivery fails | Booking persists; retry the delivery event |
+| Two servers claim one seat | The shared transactional authority accepts at most one |
+
+**“Why not keep seats locked during payment?”** “That would hold scarce synchronization resources across external latency and still would not make the charge atomic with my data. I persist a temporary claim and later validate it.”
+
+**“Why State?”** “The important part is guarded transitions. An enum plus a small set of methods is sufficient initially. Separate State classes are useful only when operations across states become complex.”
+
+**Closing script:** “I distinguish catalogue, hold, charge and confirmed booking. Temporary ownership is identified by an attempt token and a strict expiry. Acquisition is all-or-none, payment runs outside the inventory boundary, and confirmation rechecks current ownership. Late success is compensated rather than stealing seats. I would prove these behaviors with fake-clock and stale-callback tests before optimizing locks.”
+
+**Ready to move on:** draw the H1/H2 race, explain why expiry cleanup is not the authority, and state the difference between compensation pending and completed refund. Java is illustrative, not executed here.

@@ -40,6 +40,10 @@ After building, `node tests/lld-notes.offline.cjs --progress-only` verifies relo
 
 ## System Design learning area
 
+All 14 non-Parking case studies now include a linked **Complete worked interview lesson** extending the original roadmaps, diagrams and short scripts. Each lesson walks through the customer story, assumptions, object ownership, whiteboard narration, concrete state or arithmetic examples, the critical Java contract, failures and a spoken close. The expansion follows Parking Lot's patient teaching style without copying its domain model or requiring every problem to have the same page count. Parking Lot itself remains unchanged in this pass.
+
+Run `node tests/lld-notes.offline.cjs --playbook-content` for source-only Markdown compilation and coverage checks across those 14 lessons. This does not require a production build or start a browser/server. It does not validate rendered Mermaid, execute Java, verify worked domain semantics, or visually audit source PDFs; use the separate build/browser checks for rendering. Cached PDFs and prior bounded source observations were reused, and previously unreviewed repositories/notes remain explicitly labeled.
+
 Start at [the introduction](docs/system-design/intro.mdx), then SOLID → Strategy → [Parking Lot](docs/system-design/case-studies/parking-lot.md). All 15 case studies have detailed beginner roadmaps, drawing steps, full speaking scripts, worked runtime/failure examples, Java explanations and answered follow-ups. Parking Lot preserves the supplied full playbook and source audit, with an added model-consistency checklist and failure drills. Use the [reusable authoring and rehearsal prompt](docs/system-design/playbook-method.md) for future guides.
 
 The 2026-11-30 expansion fully read seven additional cached case-study PDF text extracts, including both Car Rental files. Together with Parking, all eight supplied case-study PDFs have full text review. This is not visual verification of PDF diagrams or execution of Java; cases without PDFs and unreviewed external sources remain labeled explicitly.

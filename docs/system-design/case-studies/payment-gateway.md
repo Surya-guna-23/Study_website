@@ -97,6 +97,8 @@ Consider three crash points: before submit, after submit but before response, an
 
 ## Requirements, assumptions, and invariants
 
+Continue with [Complete worked interview lesson](#complete-worked-interview-lesson) for a detailed payment identity, crash and reconciliation walkthrough.
+
 - Support one payment operation for a merchant, amount, currency, and tokenized payment instrument.
 - The example assumes a provider with idempotent submission and status lookup by a stable provider key.
 - Use integer minor-unit amounts and validate a positive amount and supported currency.
@@ -259,3 +261,102 @@ A unique local row alone prevents duplicate rows, not duplicate external charges
 **Test oracles:** simultaneous identical merchant/key requests converge to one attempt; changed payload conflicts; lost response never creates a new provider key; stale callbacks do not regress success; an unverified webhook cannot transition state; unresolved first-provider outcomes block blind failover.
 
 **Final rehearsal:** trace the lost response first, then draw the components that make its recovery possible. This is stronger than starting with a list of payment-method subclasses.
+
+## Complete worked interview lesson
+
+### 1. Start with the lost-response story
+
+A merchant requests a charge of 1000 minor units. The provider processes it successfully, but the network response is lost. From the gateway's perspective the outcome is unknown; from the provider's perspective the charge succeeded. These are not contradictory facts. They describe different knowledge about one operation.
+
+If the gateway interprets the timeout as definitive failure and creates another payment, the customer may be charged twice. The core design therefore needs stable operation identity and a recovery protocol, not merely a method that calls a processor and returns SUCCESS.
+
+**Opening script:** “I will persist one attempt per merchant idempotency key, submit it using a stable provider key, and reconcile uncertain outcomes. My guarantees depend on the provider's actual idempotency and lookup contract.”
+
+### 2. Ask what the provider actually guarantees
+
+| Question | Assumption for this lesson | Consequence if absent |
+|---|---|---|
+| Does submission deduplicate a stable key? | Yes, for a documented retention window | Automatic resubmission cannot be assumed safe |
+| Can status be looked up by that key? | Yes | Unresolved operations may need provider/manual reconciliation |
+| Is a timeout a final rejection? | No | Use UNKNOWN or pending evidence |
+| Is this charge or authorize/capture? | One-step payment initially | Two-step products need additional operation identities and states |
+| Can providers be switched after uncertain submission? | No blind failover | First establish the original outcome |
+| Are refunds edits to payments? | No, separate operations | Preserve successful charge history and refund records |
+
+The supplied Zoho note remains linked but unreviewed, and the prior Java review covers only the named service and processor files. This long-form protocol is original guidance. It does not upgrade those sources into a verified real payment integration.
+
+### 3. Give every identity a distinct purpose
+
+The merchant ID scopes the customer of the gateway. The client idempotency key names one merchant operation. Attempt ID is the gateway's durable record. Provider key names the external operation for that attempt. Callback event ID identifies a particular notification, not a new charge.
+
+Store the immutable payment fingerprint with the attempt. It includes canonical amount, currency, operation type, merchant and tokenized instrument identity, plus any other fields whose change means a different payment. Request timestamps or JSON property order should not accidentally make equivalent payloads different.
+
+Authentication must happen before returning an existing attempt. Knowing another merchant's key is not authorization to read its payment. Never persist raw card security codes or authentication secrets in attempt logs.
+
+### 4. Draw the model around recovery
+
+Draw Gateway connected to PaymentRepository and ProviderPort. Inside the repository, draw a unique `(merchantId, clientKey)` constraint and an Attempt with fingerprint, provider key, status and version.
+
+Draw the provider call outside the database transaction rectangle. Say: “I commit identity before external submission, but I do not hold a database lock while waiting for the network.” Add a recoverable worker arrow and a lookup/webhook arrow returning to the same transition function.
+
+Only then add provider-selection Strategy, if multiple providers are required. Selection happens before submission for this attempt. Adapter normalizes a chosen provider's protocol without pretending all providers have identical finality or retry semantics.
+
+### 5. Trace the happy path with two simultaneous callers
+
+Two requests arrive for merchant M1, key K1 and the same 1000-unit payload. `insertOrLoad` uses the database uniqueness rule so both receive Attempt A1 rather than creating A1 and A2. The fingerprint check confirms their content agrees.
+
+A worker claims A1, uses its already stored provider key P1, and calls submit. The provider returns definitive success. A version-checked transition stores SUCCEEDED and a merchant-notification event. The merchant reads the attempt or receives the notification.
+
+Now retry K1 with amount 1100. It is a conflict even if A1 is complete. The key names one immutable operation, not a mutable slot where the latest amount wins.
+
+### 6. Read the Java boundary precisely
+
+The service validates the request object and required fields before the excerpt; `createOrReplay` then rejects nonpositive amounts and blank keys and validates currency/instrument ownership. Validation should not be deferred until after a provider call.
+
+`canonicalFingerprint` binds business meaning. `insertOrLoad` must be atomic under a shared uniqueness constraint, not implemented as an unprotected select-then-insert sequence. Two callers racing on a missing row must converge even across application instances.
+
+Compare the returned fingerprint before returning the record. This handles the loser of an insert race correctly: it may have loaded a row created by a conflicting payload and must reject it.
+
+The method intentionally makes no provider call. It creates recoverable local intent. Worker claiming, provider submission, transition validation and notification delivery are separate contracts. The Java excerpt was not compiled or executed and is not a complete gateway.
+
+### 7. Walk through the crash windows
+
+| Failure point | Durable evidence | Recovery |
+|---|---|---|
+| Before local attempt commits | No accepted attempt | Same client request may create it normally |
+| After attempt commit, before provider submission | A1 and stable P1 exist | Worker can claim pending work |
+| After provider submission, before response | Provider may have charged P1 | Lookup/reconcile P1; do not invent P2 |
+| After success response, before local outcome commit | Provider knows success; local status may lag | Reconcile the same operation and apply transition |
+| After local success, before merchant notification | Successful attempt and event intent exist | Retry notification without another charge |
+
+A worker lease reduces concurrent execution but is not a proof of single external submission. A paused worker may resume after its lease expires while a replacement worker is active. Provider-side key semantics remain necessary under the stated model.
+
+If the provider's retention window expires, do not keep resubmitting forever with a claim of safety. Stop automated submission and use the available reconciliation process. Key retention is part of the contract, not an implementation footnote.
+
+### 8. Merge outcomes through one rule set
+
+Submission responses, webhooks and scheduled lookups can race. They should all apply an authenticated, version-aware outcome transition to the same attempt. A late PENDING event must not regress SUCCEEDED.
+
+Callback deduplication and payment idempotency solve different problems. Deduplicating a webhook prevents repeated processing of that notification. It does not prevent a second charge if the gateway submits a different provider key.
+
+FAILED in this guide means a definitive terminal rejection. If the provider uses a status called failed for an intermediate condition, the adapter must map it appropriately rather than forcing it into this terminal meaning. Conflicting terminal evidence needs investigation; silently overwriting whichever value arrived last is not a reconciliation policy.
+
+### 9. Explain refunds with the same discipline
+
+A successful 1000-unit payment can have a separate 300-unit refund, leaving at most 700 refundable, subject to other pending refund reservations and provider rules. Two concurrent 700-unit refund requests cannot both be accepted merely because both read the old 1000 total.
+
+Give every refund its own identity and amount, reserve the refundable balance atomically, and reconcile ambiguous provider outcomes. Pending refunds count against what can safely be newly requested until their outcome is resolved. Retain the original successful charge; refund history explains what happened afterward.
+
+Authorize/capture is another extension, not a different name for this flow. Authorization, capture, void and refund have distinct business meanings and may need different keys and finality rules.
+
+### 10. Test and close without overclaiming
+
+Test simultaneous matching requests, conflicting key reuse, a worker crash before submit, a crash after submit, duplicate callbacks, a stale pending callback after success and an unauthenticated callback. Assert provider-key identity and call outcomes, not only the number of local rows.
+
+For the key example, a fake provider records P1 as charged but throws a timeout to the gateway. Recovery must query or safely replay P1 under the test contract; it must never create P2 or switch to another provider automatically.
+
+**“Do you guarantee exactly once?”** “I guarantee one local attempt per scoped key with matching payload. External duplicate protection depends on the provider's key contract and reconciliation. A database constraint alone cannot make a remote charge exactly once.”
+
+**Closing script:** “I designed around the lost response. Durable identity exists before submission, uncertain results remain explicit, and all outcome paths converge on one guarded transition. Adapter handles provider semantics, while selection happens before any ambiguous charge. Refunds are separate recoverable operations, and my tests target the crash windows that a simple SUCCESS-returning demo cannot represent.”
+
+**Ready to move on:** distinguish all five identities, draw the after-submit crash window, and explain why a merchant retry and a webhook retry must not create another payment.

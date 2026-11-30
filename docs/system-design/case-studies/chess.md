@@ -6,6 +6,7 @@ description: Separate geometric piece movement from legal game moves and king-sa
 # Chess
 
 A piece's movement shape is only one part of a legal move; a move must also respect turn, occupancy, and king safety.
+For the longer explanation, continue to [the complete worked interview lesson](#complete-worked-interview-lesson) after the roadmap. Keep the existing diagrams open while reading it.
 **Model provenance:** the diagram and excerpt are original pedagogical models, not exact repository UML. They deliberately do not reproduce the reviewed source's king-capture win rule.
 
 ## BEGINNER START HERE
@@ -160,8 +161,8 @@ This original teaching flow corrects and extends the limited behavior seen in th
 2. `Game.play(move)` validates bounds, active status, ownership, and destination occupancy.
 3. `Piece.pseudoLegal(board, move)` checks movement shape and intervening blockers.
 4. The game copies the board, applies the move there, and calls `kingAttacked(turn)`.
-5. Only a safe candidate replaces the current board; history and side-to-move then update.
-6. `evaluate(nextColour)` searches legal responses and distinguishes active, checkmate, and stalemate.
+5. `evaluate(candidate, nextColour)` searches legal responses and computes the next status without changing the live game.
+6. Only after validation and evaluation succeed does the game publish the candidate, updated history, next side, and next status.
 
 **Failure flow:** a white rook shields its king from a black rook. Moving that shield sideways is geometrically valid but exposes check.
 The candidate board is discarded; live board, history, and turn remain unchanged.
@@ -192,7 +193,7 @@ Excerpt inside `Game`; `validateBasic()` includes bounds, turn, friendly occupan
 `Board.copy()` deep-copies mutable board state; `evaluate()` is pure and scoped to the supported move rules.
 
 ```java
-void play(Move move) {
+synchronized void play(Move move) {
     validateBasic(move);
     Piece piece = board.at(move.from());
     if (!piece.pseudoLegal(board, move)) throw new IllegalArgumentException("Shape");
@@ -201,14 +202,18 @@ void play(Move move) {
     if (candidate.kingAttacked(turn)) throw new IllegalArgumentException("King exposed");
     Colour next = turn.opposite();
     Status nextStatus = evaluate(candidate, next);
+    List<Move> nextHistory = new ArrayList<>(history);
+    nextHistory.add(move);
+    nextHistory = List.copyOf(nextHistory);
     board = candidate;
-    history.add(move);
+    history = nextHistory;
     turn = next;
     status = nextStatus;
 }
 ```
 
 Computing the next status before committing avoids a partial update if evaluation rejects an unsupported position.
+History is also prepared before publication. This excerpt assumes all access to the live fields uses the same game monitor and that history can be replaced; synchronization does not protect callers that bypass that ownership rule. A single immutable `GameSnapshot` reference is another way to publish these fields together.
 When special moves are added, candidate state must include castling rights, en-passant target, and promotion choice, not just cell contents.
 
 ## Pattern decision and tradeoffs
@@ -261,3 +266,110 @@ When special moves are added, candidate state must include castling rights, en-p
 **Test oracles:** blocked rook, friendly capture, wrong turn and exposed king all preserve the complete position and history. A legal move changes turn exactly once. Restricted mate/stalemate fixtures must not rely on omitted promotion, castling or en-passant responses.
 
 **Final rehearsal:** explain the pinned-rook position, draw candidate versus live state, write the four-case status table, then state completeness limits before discussing piece polymorphism.
+
+## Complete worked interview lesson
+
+### 1. Understand the use case before naming patterns
+
+Imagine two people looking at the same position. White submits “move the rook from e2 to f2.” The application must decide whether to accept that request, return a reason when it rejects it, and expose one consistent next position. It is not enough to animate the piece and discover later that the move was illegal: another client may already have read the incorrect position.
+
+The main actor is the player. The authoritative object is the game. A board display is only a representation of game state; dragging a piece on screen does not make the move legal. An AI opponent, network transport and account system are separate concerns and are not necessary to explain the core rules boundary.
+
+**Opening script:** “I will design a game that accepts moves from the active player, validates them without corrupting the current position, and publishes the next position only after all rule checks pass. I will separate ordinary-move support from a complete chess engine.”
+
+### 2. Resolve the questions that change the model
+
+| Ask the interviewer | Baseline answer for this lesson | Consequence for the design |
+|---|---|---|
+| Must we support all chess rules? | Ordinary moves and captures first | Reject or exclude positions requiring unsupported special moves; do not label the model a full engine |
+| Who identifies the player? | A trusted caller supplies authenticated player identity | Coordinates alone are not authorization; map identity to the active colour |
+| Can two requests arrive together? | Yes, but one game serializes its moves | The monitor belongs to one game, not every game on the server |
+| Do we need an undo button? | Not initially | Record history for explanation; add restoration metadata only when undo is required |
+| Can clients submit stale moves? | An online extension includes expected position version | A move valid at version 12 may be invalid at version 13 |
+| Must games survive restart? | Not in the in-memory baseline | Persistence and durable request replay are explicitly later work |
+
+**Say after clarifying:** “My baseline is one authoritative in-memory game. Every successful move advances its state once. Rejected moves do not advance the turn, history or position version.”
+
+### 3. Explain each object in plain language
+
+| Object | Owns | Must not own | Why this boundary matters |
+|---|---|---|---|
+| `Move` | Source and destination coordinates; later promotion choice | Board mutation or turn changes | The same request can be validated without side effects |
+| `Piece` | Colour and movement/attack behavior | Global game status | A rook cannot decide whether moving exposes a different piece, its king |
+| `Board` | Occupancy and position queries | Authentication or turn sequencing | Geometry can be tested on isolated positions |
+| `Game` | Active side, board, status, history and commit boundary | Rendering or socket delivery | Rules remain authoritative even when clients reconnect |
+| `GameSnapshot`, optional | Immutable published position and metadata | Mutable aliases into the live board | A reader sees one coherent version instead of half a move |
+
+Do not start by drawing six subclasses. First demonstrate why `Game` and `Board` are different. Two identical board arrays can still represent different legal positions when castling rights or en-passant state differ. That is why a full engine needs a position object with more information than 64 cells.
+
+### 4. Draw the design in three passes
+
+**Pass one, ownership:** draw Game above Board with a composition line. Write `turn`, `status`, and `history` inside Game. Write `cells`, `at`, and `copy` inside Board. Say: “The game owns the current position; callers cannot directly edit its cells.”
+
+**Pass two, behavior:** add Move entering `Game.play`. Add Piece connected to Board, and label `pseudoLegal` and `attacks` separately. Say: “A pawn demonstrates why moving and attacking are different questions.”
+
+**Pass three, rejection:** draw a second Board to the right, labelled Candidate. Draw a dashed arrow from the live board to it for copying. A rejection arrow goes back to the caller, not into the live board. Say: “This copy is a proposed future, not a change already committed.”
+
+**Interviewer checkpoint:** ask whether the current diagram explains why a geometrically valid rook move can still fail. If not, trace the pin before adding any more boxes.
+
+### 5. Follow one legal move and one illegal move
+
+Use a restricted fixture with White king e1, White rook e2, Black rook e8, Black king a8, White to move, and other squares empty. This is a teaching fixture, not a claim that these are the only pieces in a normal game.
+
+| Step | Candidate operation | Live state |
+|---:|---|---|
+| 1 | Request e2 to e3 | White rook remains e2; White remains active |
+| 2 | Validate rook geometry and empty destination | Still unchanged |
+| 3 | Copy and apply e2 to e3 | Still unchanged; candidate rook is e3 |
+| 4 | Check whether White king e1 is attacked | Candidate rook on e3 still blocks the e-file |
+| 5 | Evaluate Black responses and prepare history | Still unchanged |
+| 6 | Publish the prepared state | Rook e3, Black to move, one new history entry |
+
+Now reset the fixture and request e2 to f2. Geometry still passes, but the candidate has no blocker between the black rook on e8 and White king e1. `kingAttacked(WHITE)` returns true. The candidate is discarded. White is still to move, the rook is still e2, and history has not grown.
+
+**Important distinction:** checking the king before applying the candidate only proves the old position was safe. The safety question concerns the position that would exist after this move.
+
+### 6. Explain the Java method one decision at a time
+
+The earlier critical method is an original excerpt, not a standalone engine. It assumes definitions for `Move`, `Colour`, `Board`, `Piece`, `Status`, validation and evaluation. Java has not been compiled or executed for this guide.
+
+1. **`synchronized`:** serializes calls on the same Game. It is not a lock across server instances, and unrelated Game instances can proceed independently. All live-state reads must honor the same synchronization rule.
+2. **`validateBasic(move)`:** rejects wrong turn, bounds, an empty source, friendly capture, terminal game and king capture before doing expensive work. Authentication belongs at the trusted service boundary; the excerpt must not be exposed as a coordinates-only authorization API.
+3. **`pseudoLegal`:** checks movement shape, destination and blockers. It does not yet claim king safety.
+4. **`board.copy()`:** isolates mutable state. Sharing immutable piece values can be safe; sharing a mutable cell array is not.
+5. **`candidate.apply`:** applies the entire supported move, including capture. For en passant, a later implementation must also remove the captured pawn from its different square.
+6. **`kingAttacked(turn)`:** asks about the mover's king after the move. Asking about the next player's king here would reject legitimate checking moves.
+7. **`evaluate(candidate, next)`:** computes status without publishing. If evaluation cannot handle the position, the live game remains unchanged.
+8. **Prepare history, then assign:** allocate and validate the replacement history before changing live fields. The final assignments occur under the owning monitor; no rendering or network call belongs between them.
+
+With a fixed 8-by-8 board, copying is bounded and often preferable to a difficult rollback protocol. Do not claim the entire move is constant time merely because copying 64 cells is bounded: legal-response generation and rule evaluation are the important costs to explain.
+
+### 7. Turn follow-up questions into concrete designs
+
+**“What if the response is lost?”** An online service can accept a request ID and expected game version. Store the accepted request's result with the new version. Retrying that same request returns the prior result; reusing the ID for different coordinates is a conflict. The baseline Java excerpt does not implement this persistence protocol.
+
+**“Why not apply and roll back?”** That is a legitimate optimization when profiling justifies it. The undo record must restore every changed square and every rule field, not merely move the piece back. Captures and special moves make partial rollback dangerous. Start with copying because its correctness argument is shorter.
+
+**“Why not State for each piece?”** Piece kind and game lifecycle solve different problems. A rook's geometry can use polymorphism or composition. State might organize lifecycle transitions, but naming every piece a State adds no guarantee about legality.
+
+**“Can I query a board while a move commits?”** Return an immutable snapshot captured under the game boundary. Do not hand out the mutable board and hope readers avoid modifying it.
+
+### 8. Exact exercises and answers
+
+| Exercise | Expected result | State that must remain unchanged |
+|---|---|---|
+| Move e2 to f2 in the pin fixture | Reject: mover's king exposed | Board, turn, status and history |
+| Move e2 to e3 in the fixture | Accept once; Black becomes active | Unrelated squares and piece identities |
+| Move from an empty square | Reject before candidate creation | Entire live state |
+| Capture a friendly piece | Reject basic validation | Friendly piece still present |
+| Status evaluation throws for an unsupported position | No publication | Board, turn and history |
+| Mutate a candidate during a unit test | Live board unaffected | Live cell array and mutable metadata |
+| Re-send an accepted online request ID | Return the recorded result in the extension | No second move or version increment |
+
+For mate tests, provide positions whose available responses do not rely on rules the implementation omits. A test called “checkmate” is misleading if promotion or en passant would provide a legal escape that your engine never searches.
+
+### 9. A complete two-minute close
+
+“I separated requests, position data, piece behavior and game authority. The important design is not the inheritance tree: it is the validate, simulate, evaluate and commit boundary. I demonstrated a rook move whose geometry passes but whose king-safety check fails without changing live state. My Java excerpt prepares both status and history before publication under one game boundary. For a networked game I would add expected versions and request replay; for a complete chess product I would use a tested rules engine. I would prove the basic contract with rejection-preserves-state tests before optimizing copying or introducing undo.”
+
+**Ready to move on:** redraw the live/candidate boards, explain why the king-safety check uses the mover's colour, and name the fields that a full legal position adds beyond its cells.

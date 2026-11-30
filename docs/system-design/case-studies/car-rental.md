@@ -109,6 +109,8 @@ sequenceDiagram
 
 ## Requirements, assumptions, and invariants
 
+For the full explanation and rehearsal, read [Complete worked interview lesson](#complete-worked-interview-lesson).
+
 - One store initially; search by vehicle type and a requested pickup/return interval.
 - Use UTC instants and half-open intervals `[start, end)`; adjacent bookings may touch.
 - `start` must precede `end`; add a turnaround buffer later if cleaning takes time.
@@ -262,3 +264,105 @@ Cancellation must remove or deactivate the reservation through the same boundary
 8. **What tests distinguish the design?** Race two overlapping inserts, allow exact adjacency, reject containment overlaps, cancel only the matching claim, and ensure payment retry never repeats return.
 
 **Final rehearsal:** narrate one normal trip, one overlapping race, and one unpaid completed return. Show which object owns each transition before discussing repository interfaces.
+
+## Complete worked interview lesson
+
+### 1. Begin with the complete customer journey
+
+A customer chooses a store, searches for a car for a period, reserves one, collects it, returns it and pays a bill. These are related operations, but they do not all change the same fact. Reservation changes future capacity; pickup changes custody; return changes physical availability; payment changes financial settlement.
+
+Suppose a car is reserved tomorrow from 09:00 to 12:00. A single `available = false` flag cannot tell you whether it can be rented today or tomorrow afternoon. A rental system therefore needs a calendar of claims on a vehicle, not just a boolean on Vehicle.
+
+**Opening script:** “I will model a reservation as a claim on a specific vehicle over a time interval. I will keep planned dates, actual trip dates and payment state separate so one failed action does not incorrectly undo another.”
+
+### 2. Resolve requirements before inventing classes
+
+| Question | Baseline assumption | Reason it matters |
+|---|---|---|
+| Do customers reserve a particular car or a category? | A particular vehicle | Category inventory requires a different allocation and substitution contract |
+| Can a booking end when another starts? | Yes, with half-open intervals | Cleaning time must be an explicit buffer if needed |
+| Is payment required before pickup? | Product policy to clarify; settlement is modeled separately | Do not make the calendar decide payment rules |
+| Can a trip end at a different store? | Not initially | Cross-store returns require location and transfer updates |
+| What if the car returns late? | Keep actual custody; block unsafe pickup and offer reassignment | A planned end time is not evidence of physical return |
+| Can a customer cancel after pickup? | Not as an ordinary reservation cancellation | An active trip needs a return/early-termination policy |
+
+The PDF's extracted pages 1-7 motivate store-owned managers, reservation identity and per-vehicle atomicity. This guide's UTC instants, half-open boundaries, operation replay and stable tariff version are explicit teaching choices. They should not be described as a newly verified upstream implementation.
+
+### 3. Explain each responsibility
+
+| Object | Owns | Does not own |
+|---|---|---|
+| Vehicle | Stable ID, category and operational attributes | All future availability in one free/busy flag |
+| Reservation | Customer/vehicle identity, planned interval, accepted terms and lifecycle | Direct control of payment-provider retries |
+| ReservationCalendar | Capacity-blocking intervals for one vehicle | UI search rendering or billing policy |
+| RentalService | Authorization and coordination of reserve, pickup and return | A global lock shared by every vehicle |
+| PricingPolicy | A versioned calculation under agreed terms | Reservation collision decisions |
+| Bill/payment record, extension | Owed amount and settlement history | Whether a car has physically returned |
+
+`ReservationCalendar` is the implementation owner used by the critical method; it is a detail under RentalService in the minimal diagram, not a competing second reservation manager. Draw it only when discussing concurrency. That preserves the small first diagram without hiding where atomicity lives.
+
+### 4. Derive the overlap predicate on the whiteboard
+
+Draw an existing interval `[09:00, 12:00)`. A proposed interval is non-overlapping if it ends at or before 09:00, or begins at or after 12:00. Negating those two possibilities gives the overlap condition: proposed start is before existing end, and existing start is before proposed end.
+
+| Proposed interval | Overlaps 09:00-12:00? | Explanation |
+|---|---|---|
+| 08:00-09:00 | No | Ends at the excluded boundary |
+| 12:00-13:00 | No | Starts when the old claim ends |
+| 10:00-11:00 | Yes | Entirely contained |
+| 08:00-13:00 | Yes | Encloses the existing claim |
+| 11:30-12:30 | Yes | Partial intersection |
+| 10:00-10:00 | Invalid | Empty intervals are rejected before comparison |
+
+**Say while drawing:** “Checking whether the proposed start lies inside an old booking is insufficient. An enclosing interval starts earlier but still conflicts.”
+
+### 5. Trace search, reserve, pickup and return
+
+At 08:00, A and B both search for V1 for 09:00-12:00. Both receive V1 as a candidate. A enters the V1 calendar boundary first, finds no conflict and inserts R1. When B enters, it must reread the active intervals and reject its conflicting request. Search did not promise ownership to either caller.
+
+At pickup, validate R1 belongs to A, is RESERVED, and V1 is operational and physically ready. Record actual pickup separately and transition to IN_USE. At return, record actual return and complete the trip once. Payment failure leaves an unpaid completed rental; it must not make the car appear still physically rented merely to represent money owed.
+
+For a pricing exercise, assume the accepted tariff is 500 minor units per started hour, minimum one hour, with no tax or additional charges in this example. A 09:00-11:01 trip uses three started hours and costs 1500 minor units. Exactly 09:00-11:00 costs 1000. These are stated exercise rules, not the source's universal tariff.
+
+### 6. Explain every part of `reserve`
+
+The method validates nulls and `start < end` before scanning. These checks protect the meaning of every stored interval. A reversed interval is not a zero-cost rental; it is invalid input.
+
+The scan considers only capacity-blocking reservations. A cancelled reservation remains in audit history but no longer occupies the active calendar. Do not delete all history just because a booking no longer blocks capacity.
+
+The `synchronized` boundary includes both `anyMatch` and `active.add`. Using a concurrent collection protects individual operations but does not turn “scan, decide, insert” into one atomic business action. Different vehicle calendars can proceed independently.
+
+`Reservation.create` runs before insertion and must construct a valid, immutable interval record without an external payment call. At the service boundary, attach vehicle/customer identity, a stable reservation ID and accepted terms. The short method intentionally isolates collision logic; it is not the complete checkout implementation.
+
+A production database design must preserve the same invariant with serialized writes per vehicle or appropriate transactional exclusion. An ordinary query followed by an insert at insufficient isolation can still double-book even if both statements are individually transactional.
+
+### 7. Draw the lifecycle and separate the bill
+
+Beside Reservation, write RESERVED, IN_USE, COMPLETED and CANCELLED. Draw cancellation only from RESERVED in the baseline. Put the bill in a separate box and connect it to the reservation ID. Say: “A completed rental can still have an unpaid bill; these statuses describe different facts.”
+
+Do not overwrite planned return with actual return. The planned value explains what was promised, while the actual value supports late fees, operations and disputes. Snapshot the tariff version so retrying bill generation tomorrow does not silently apply tomorrow's price.
+
+### 8. Failure drills with exact outcomes
+
+| Event | Correct result | Incorrect shortcut |
+|---|---|---|
+| A and B race for V1 over the same interval | At most one active overlapping reservation | Trust both search results |
+| Cancel R1, then replay cancellation | R1 stays cancelled; no unrelated claim changes | Release vehicle by ID without reservation identity |
+| Return called twice | Same completion/bill identity | Create two bills |
+| Payment response lost | Reconcile the existing payment attempt | Start a fresh charge automatically |
+| V1 damaged before pickup | Keep history; reject unsafe pickup and reassign/cancel by policy | Treat free dates as operational readiness |
+| Extension overlaps R2 | Reject extension or reassign explicitly | Overwrite R1 end without checking R2 |
+
+An extension is a new capacity decision, not a simple setter on `end`. Recheck the proposed interval while excluding only the same reservation's old claim. Failure must preserve the old reservation unless the user explicitly cancels it.
+
+### 9. Explain patterns and close confidently
+
+**Strategy:** useful for genuinely different hourly/daily pricing rules. Keep reservation validity outside it; a pricing implementation must not authorize an overlap.
+
+**Repository:** useful for storage and breaking dependency cycles, as the PDF discussion motivates. It does not itself guarantee atomicity: the service/repository contract must state the transaction boundary.
+
+**Avoid automatic Singleton:** each store has its own inventory and each vehicle its own calendar. Inject those owners instead of hiding them behind global state.
+
+**Closing script:** “My design separates future capacity, trip custody and settlement. The central invariant is atomic no-overlap per vehicle, using half-open intervals. I can explain a race, a late return and an unpaid completed trip without contradicting the model. I would first implement interval validation and lifecycle guards, then add storage and pricing variations around those contracts.”
+
+**Ready to move on:** derive the two comparisons without memorizing them, calculate the started-hour examples, and explain why a payment retry cannot repeat vehicle return. All Java remains illustrative and unexecuted.

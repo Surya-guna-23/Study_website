@@ -101,6 +101,8 @@ sequenceDiagram
 
 ## Requirements, assumptions, and invariants
 
+For a full counter-by-counter walkthrough, read [Complete worked interview lesson](#complete-worked-interview-lesson).
+
 - Track integer units by `(warehouseId, sku)`; no fractional quantities in the first model.
 - `onHand` counts sellable physical units; `reserved` counts units promised to unshipped orders.
 - `available = onHand - reserved`; all counts remain nonnegative and reserved never exceeds on-hand.
@@ -257,3 +259,100 @@ The monitor provides no cross-process protection or crash persistence. A databas
 **Test oracles:** every accepted command preserves `0 <= reserved <= onHand`; two contenders cannot reserve more than availability; same-ID same-payload replay changes no counters; cancel and ship cannot both consume an active reservation; rejected multi-item orders leave no accidental partial claims under an all-or-nothing contract.
 
 **Final rehearsal:** calculate receive/reserve/cancel/ship before drawing classes, then justify the ownership record and atomic write boundary. State openly that this is an original model, not an audit of the supplied separate repository.
+
+## Complete worked interview lesson
+
+### 1. Start with what the warehouse actually promises
+
+A warehouse physically holds units, promises some to orders, and eventually ships them. Reserving units does not make them disappear from the shelf. Cancelling an unshipped reservation does not create new physical units. Those two observations give the model its three quantities: on-hand, reserved and available.
+
+Use one warehouse-SKU key for the first design. Identical SKU codes in different warehouses are not the same stock pool. A product catalogue describes the item; StockItem describes quantity at one location.
+
+**Opening script:** “I will distinguish physical sellable stock from promised stock. Every operation preserves nonnegative availability, and each promise has an identity so retries cannot reserve or release units twice.”
+
+### 2. Fix the quantity and fulfillment contract
+
+| Question | Baseline | Extension if needed |
+|---|---|---|
+| Fractional units? | No, integer pieces | Introduce explicit unit/precision semantics |
+| Backorders allowed? | No | Separate demand beyond stock from ordinary reservation |
+| One SKU or entire cart? | One SKU per atomic operation | Multi-SKU all-or-none needs a wider transaction |
+| Does reserve remove physical stock? | No | Only confirmed shipment reduces on-hand |
+| Can active shipment expire automatically? | Not while its outcome is uncertain | Coordinate fulfillment and release |
+| Are damaged/quarantined goods included? | Only sellable units are in baseline on-hand | Model additional categories and shortage resolution explicitly |
+
+The linked Inventory source is in a separate repository and remains unreviewed. This lesson is an original design, not a claim about that repository's exact types, locking or fulfillment implementation. A public link is not evidence of a completed audit.
+
+### 3. Explain responsibilities before the database
+
+StockItem owns counters and reservation transitions for one key. Reservation records how many units a particular operation owns and whether that promise is active, cancelled or shipped. InventoryService checks authorization and coordinates the request. StockRepository loads and saves under a stated transaction/version contract.
+
+Several reservations can be active on the same StockItem. Unlike one cinema seat, a quantity pool does not have one exclusive owner. Releasing R1 must subtract R1's quantity without disturbing R2. That is why both counters and ownership records are necessary.
+
+Search can display approximate availability. The authoritative reservation operation must check fresh availability while it commits the new claim; a search response is not a guarantee that units are still free.
+
+### 4. Work a full stock ledger
+
+| Operation | On-hand | Reserved | Available | Explanation |
+|---|---:|---:|---:|---|
+| Initial | 10 | 0 | 10 | Ten sellable physical units |
+| Receive 5 | 15 | 0 | 15 | More physical units |
+| Reserve R1 for 4 | 15 | 4 | 11 | Four promised, still on shelf |
+| Reserve R2 for 6 | 15 | 10 | 5 | Two simultaneous ownership records |
+| Cancel R1 | 15 | 6 | 9 | Release its promise only |
+| Ship R2 | 9 | 0 | 9 | Six leave shelf and six cease to be reserved |
+| Replay ship R2 | 9 | 0 | 9 | No second consumption |
+
+Notice that shipping R2 does not change available quantity: both on-hand and reserved fall by six. Those units had already stopped being available when they were reserved. If shipping reduces only on-hand, reserved may exceed on-hand or availability may be artificially depressed.
+
+### 5. Draw the owner and atomic boundary
+
+Draw StockItem W1/SKU1 with `onHand`, `reserved` and derived `available`. Beneath it, draw R1 and R2 with quantities and lifecycle. Above it, draw InventoryService and StockRepository.
+
+Put a boundary around “check request ID, check quantity, check availability, create reservation, update reserved.” Say: “This is one business action even though it contains several map and counter operations.”
+
+Use the existing minimal diagram first. Add a movement ledger only when audit/rebuild is required, and add warehouse selection separately from stock mutation. The algorithm for choosing a warehouse does not grant permission to oversell it.
+
+### 6. Read the reservation method carefully
+
+Reject blank IDs and nonpositive quantities before looking for capacity. An existing ID with the same quantity returns its recorded reservation, including a terminal state if it already shipped or cancelled. It must not recreate active ownership just because availability has increased since the original request.
+
+The StockItem already fixes warehouse and SKU, but the service-wide fingerprint must also bind order ownership and key. Without that, two unrelated orders could accidentally share an idempotency identity.
+
+Compare quantity with `onHand - reserved` inside the monitor, then create the reservation and increase reserved. Under the baseline invariant and bounded nonnegative counters, a successful reservation cannot push reserved past on-hand. Receiving and other accumulated operations still require checked arithmetic to prevent overflow.
+
+All writers, including cancel, ship and receive, must use the same boundary. Returning the mutable reservation or counter maps would let callers bypass lifecycle checks. The method is an in-memory example, not a durable transaction, and Java has not been executed.
+
+### 7. Explain a race with numbers
+
+Suppose available is six. R3 and R4 each request four. Both might read six from a search cache. R3 commits first, increasing reserved by four and leaving two available. R4 then rechecks and rejects. A test must observe one success, one failure and two remaining units, never eight units promised out of six.
+
+Pessimistic row locking makes that serialization explicit. Optimistic versioning can also work if a failed conditional write reloads the current state and recomputes feasibility. Blindly retrying the same old increment after a conflict is not optimistic concurrency control.
+
+The reservation record and counters must persist together. A counter increment without a corresponding owner leaks stock; an owner record without the matching reserved count can permit overselling.
+
+### 8. Handle shipment ambiguity and stock loss
+
+If an external warehouse command times out, the units may already have shipped. Do not automatically cancel and make them available to another buyer. Retain the reservation/fulfillment identity and reconcile the warehouse outcome before deciding whether to release or consume it.
+
+If reserved goods are damaged, acknowledge the physical discrepancy and stop new allocations for the affected stock. The simple `reserved <= onHand` model cannot faithfully represent every shortage without an extension. Record shortage/quarantine information and resolve or reassign affected promises through an explicit workflow; do not hide the damage by retaining a fictional sellable count.
+
+This is an example of a requirement changing the state model. Adding an exception field is not enough unless its effect on search, reservation, shipping and reconciliation is defined.
+
+### 9. Widen scope only when the order requires it
+
+For an all-or-nothing order containing SKU A and SKU B, reserving A and then failing B must not leave an accidental partial order. In one database, acquire keys in a stable order and commit the whole set transactionally. Across independent warehouses, a compensating workflow may be required and intermediate states must be visible.
+
+A compensation is another business operation that can fail or retry. Give it identity and lifecycle rather than pretending a remote partial reservation can always be rolled back like a local variable.
+
+**Pattern answer:** “The important abstraction is the StockItem ownership boundary and repository transaction. Strategy may select a warehouse; Observer or an outbox may deliver low-stock alerts. Neither changes the quantity invariant.”
+
+### 10. Practice with counters, not just messages
+
+For each command assert all three counts and the targeted reservation status. Repeated cancellation decreases reserved zero additional times. Repeated shipment changes neither on-hand nor reserved. A cancelled reservation cannot later ship through the same normal lifecycle.
+
+Use the table above as a deterministic fixture. Add a race for the final units, a conflicting reused ID, an integer-overflow receive, and a shipment-timeout-then-cancel scenario. A printed “reserved successfully” message is not a sufficient oracle.
+
+**Closing script:** “I derived availability from physical and promised quantities, then attached identity to every promise. Reserve, cancel and ship have different counter effects. One warehouse-SKU boundary protects the compound operation, while multi-item orders require a deliberately wider transaction. Unknown fulfillment and physical shortages are modeled explicitly rather than repaired by arbitrary counter edits.”
+
+**Ready to move on:** reproduce the full stock table and explain why shipment leaves available unchanged for an already reserved quantity.

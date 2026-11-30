@@ -109,6 +109,8 @@ sequenceDiagram
 
 ## Requirements, assumptions, and invariants
 
+Read [Complete worked interview lesson](#complete-worked-interview-lesson) for the full assignment, movement and event-ordering explanation.
+
 - A building has floors 0–9 and two cars; hall calls include UP or DOWN.
 - Internal requests belong to the car carrying the passenger; do not reassign them to another car.
 - Simulate movement one floor per tick, with arrival acknowledgement separate from command issuance.
@@ -262,3 +264,103 @@ Real equipment requires independent hardware interlocks and a certified control 
 8. **What tests matter most?** Never command motion with a blocked guard; never issue two steps while awaiting arrival; preserve same-car internal requests; verify bounded wait under a declared fairness policy.
 
 **Final practice:** use one minute for hall/internal distinction, two for four boxes and request paths, one for a guarded tick, and one for fairness versus safety. The interviewer should hear why the model works, not only the words SCAN and Strategy.
+
+## Complete worked interview lesson
+
+### 1. Separate two questions that sound similar
+
+A person presses UP on floor 3. The system must choose a car. After that person enters the chosen car and presses 7, the system must serve floor 7 with that same car. Selecting a car and ordering a car's stops are different decisions.
+
+A nearest-car Strategy can choose the best eligible car for a hall call. It does not decide the entire stop order and must not override movement interlocks. A controller may receive a target while its door is still open; that target is work to remember, not immediate permission to move.
+
+**Opening script:** “I will design a deterministic elevator simulation. The scheduler assigns hall calls, each controller owns its car's stops, and acknowledged device events control movement state. This is not production elevator safety software.”
+
+### 2. Establish the simulation contract
+
+| Question | Baseline answer | Consequence |
+|---|---|---|
+| Which floors exist? | 0 through 9 | Reject -1 and 10 before queueing |
+| Can an internal destination move to another car? | No | It stays with the passenger's current controller |
+| Does issuing a movement command change floor immediately? | No | Only arrival acknowledgement updates the observed floor |
+| Can a car move with open doors or overload? | No | Controller guards use trusted simulation state |
+| Are duplicate button presses separate stops? | Not while equivalent demand is pending | Deduplicate pending work, not all future demand forever |
+| How is safety enforced in real equipment? | Independent certified controls | The Java guard is not a hardware guarantee |
+
+At the top floor, an UP hall call is meaningless under this building model; similarly DOWN at floor 0. Validate floor/direction combinations, not just floor bounds.
+
+### 3. Explain the class responsibilities
+
+Scheduler owns the set of controllers and an assignment policy. It sees snapshots, filters unavailable cars, ranks candidates and asks one to accept a hall call. Because snapshots age, acceptance can still fail and must be handled.
+
+SelectionPolicy answers which eligible car should receive new hall demand. It cannot mutate a door, report an arrival, or directly clear a stop queue. Nearest and least-busy optimize different quantities; neither is universally optimal.
+
+Controller owns pending stops, direction and the event sequence for one car. Internal buttons call this controller directly. Car exposes observed state and a command adapter; it does not decide business assignment.
+
+The PDF's first three extracted pages explicitly distinguish selection from directional movement and compare SCAN with LOOK. The event-loop ownership, movement-pending guard and fairness discussion here are teaching extensions rather than a claim about every upstream thread interaction.
+
+### 4. Draw the request paths separately
+
+On the left, draw a hall button labelled `(3, UP)` with an arrow to Scheduler, then to SelectionPolicy and the chosen Controller. On the right, draw an internal button labelled `7` with an arrow straight to that Controller.
+
+Inside Controller, write pending stops and direction. Beside Car, write observed floor, door-closed, overloaded, in-service and movement-pending. Say: “Target, command and observation are different facts. The queue says where we want to go; the adapter confirms what happened.”
+
+Add a guard bar before `commandStep`. Say: “A scheduling heuristic cannot bypass a blocked guard. Even the best target waits while the door is open.”
+
+### 5. Trace one pickup with command acknowledgements
+
+Assume car A is idle at 2, eligible and closed, and car B is idle at 8. For this simple distance comparison, a hall call at 3 selects A. The controller records stop 3.
+
+| Event | Observed floor | Pending movement | Meaning |
+|---|---:|---|---|
+| Submit stop 3 | 2 | No | Work queued, not yet moved |
+| Tick issues one upward step | 2 | Yes | Command sent; observed position unchanged |
+| Another tick before acknowledgement | 2 | Yes | No second command |
+| Arrival event confirms 3 | 3 | No | Observed position advances |
+| Tick handles target 3 | 3 | No | Stop is serviced and door opening requested |
+| Passenger enters and requests 7 | 3 | No | Same controller records new work |
+| Close-door acknowledgement | 3 | No | Movement may proceed on a later guarded tick |
+
+A close-door command is not sufficient; the model needs confirmed closure. Likewise, do not delete a stop because a movement command was issued. It is served at an acknowledged arrival under the controller's policy.
+
+### 6. Explain LOOK without memorizing a name
+
+Take a car moving UP from 2 with stops 3 and 6 ahead and stop 1 waiting in the reverse direction. A LOOK-style sweep serves 3, then 6, then reverses to 1. It does not continue to floor 9 solely because 9 is the building's upper bound. SCAN, in its classical form, travels to the end before reversing.
+
+New requests complicate the story. If UP work keeps arriving, the reverse request may wait indefinitely unless the policy limits extension of the current sweep or ages requests. A fairness claim requires a declared bound or admission rule; “we use LOOK” alone is not a proof of bounded waiting.
+
+The minimal `SortedSet` model coalesces destination floors. To distinguish UP versus DOWN hall demand at the same floor, retain request metadata separately or extend the stop record. Do not tell a waiting DOWN passenger that their request was served merely because the car passed while collecting UP passengers.
+
+### 7. Read the tick method precisely
+
+The first guard checks service, confirmed door closure and load. The next guard checks whether a movement command is already outstanding. Both must be evaluated under the same event-owner model; concurrent field reads from unrelated threads can otherwise observe a combination that never existed.
+
+`nextStop()` is a policy query. An empty result means no movement, not a fabricated destination of zero. If the next stop equals the observed floor, handle a stop/door event rather than a zero-distance motor step.
+
+`Integer.compare(target, current)` yields the step direction. `commandStep` must mark the command pending before control returns, so a repeated tick cannot issue another movement command. An arrival event later validates its correlation and updates the observed floor.
+
+The excerpt assumes the adapter reliably accepts `openDoor` or raises a fault handled by the owning event loop. A fuller asynchronous door protocol needs a pending door command and retry/recovery state; do not claim removing a stop before an unacknowledged door action proves passengers boarded.
+
+These are simulation contracts. Real equipment requires independent interlocks, certified controls and recovery procedures; the guide does not implement them. Java has not been compiled or executed here.
+
+### 8. Handle failure and stale events
+
+| Event | Correct simulation behavior |
+|---|---|
+| Chosen car becomes unavailable before accepting hall call | Reject assignment and try another eligible car using the same demand identity |
+| Internal destination exists when car faults | Preserve passenger-related work and enter fault handling; do not assign it as if the passenger teleported |
+| Duplicate arrival acknowledgement | Ignore an already processed command ID; do not increment floor twice |
+| Arrival for an old command arrives late | Reject or reconcile against pending command identity |
+| Door-open state during tick | No movement command |
+| Worker shutdown requested | Exit the loop deliberately, not catch interruption and resume forever |
+
+The short method does not implement all these adapters or request IDs. They are explicit follow-up contracts for extending the simulation, not silently assumed guarantees.
+
+### 9. Choose patterns and present the conclusion
+
+Strategy fits car selection because different ranking algorithms can be tested against the same snapshots. State can organize door, movement and fault behavior when the event table grows. Neither pattern grants thread safety; the event owner or synchronization boundary does that.
+
+A thread per request is a poor starting point because several threads would compete to mutate one car's floor and direction. One event loop per car is easier to reason about; separate loops can later improve isolation, with a deliberate assignment protocol between them.
+
+**Closing script:** “I separated hall assignment from same-car destination routing. I traced a command and its acknowledgement without pretending movement is instantaneous. Controller guards protect the simulation's legal transitions, and the queue policy decides order only within those rules. I would test duplicate events and pending commands before tuning nearest versus least-busy assignment, then make any fairness claim against an explicit workload policy.”
+
+**Ready to move on:** reproduce the pickup table and the 3, 6, 1 sweep, and explain why a pending command must not be mistaken for an observed arrival.

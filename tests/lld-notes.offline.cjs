@@ -19,6 +19,30 @@ const contentTypes = {
 
 async function main() {
   assert.equal(cases.length, 15);
+  if (process.argv.includes('--playbook-content')) {
+    const {compile} = await import('@mdx-js/mdx');
+    const directory = path.join(root, 'docs/system-design/case-studies');
+    const guides = fs.readdirSync(directory).filter((name) => name.endsWith('.md') && name !== 'parking-lot.md');
+    assert.equal(guides.length, 14, 'All remaining case-study guides are covered');
+    let lessonWords = 0;
+    for (const name of guides) {
+      const source = fs.readFileSync(path.join(directory, name), 'utf8');
+      const heading = '## Complete worked interview lesson';
+      assert.equal(source.split(heading).length, 2, `${name}: one complete worked lesson`);
+      assert.ok(source.includes('](#complete-worked-interview-lesson)'), `${name}: linked study entry point`);
+      const lesson = source.slice(source.indexOf(heading));
+      const sections = [...lesson.matchAll(/^### (\d+)\. /gm)].map((match) => Number(match[1]));
+      assert.ok(sections.length >= 9, `${name}: detailed numbered walkthrough`);
+      assert.deepEqual(sections, sections.map((_, index) => index + 1), `${name}: sequential study sections`);
+      assert.ok(source.includes('```java\n') || source.includes('```java\r\n'), `${name}: critical Java example retained`);
+      await compile(source, {format: 'md'});
+      const words = lesson.split(/\s+/).length;
+      lessonWords += words;
+      console.log(`PASS ${name}: Markdown compilation, linked lesson, ${sections.length} study sections, approximately ${words} lesson words`);
+    }
+    console.log(`PASS: 14 expanded playbooks; approximately ${lessonWords} worked-lesson words; no build, browser or listening port`);
+    return;
+  }
   assert.ok(fs.existsSync(path.join(build, 'index.html')), 'Run npm run build first');
   fs.mkdirSync(output, {recursive: true});
   const channel = process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);

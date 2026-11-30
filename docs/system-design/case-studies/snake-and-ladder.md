@@ -5,6 +5,8 @@ description: Learn turn sequencing, jump resolution, deterministic randomness, a
 
 # Snake and Ladder
 
+**Long-form study:** [Complete worked interview lesson](#complete-worked-interview-lesson), including a deterministic match trace and the distinction between movement and turn policy.
+
 Start with a deterministic turn engine; randomness should be an input you can replace in tests.
 **Model provenance:** the diagram and Java excerpt are original pedagogical models, not exact repository UML. This guide deliberately chooses an exact-finish rule different from the reviewed game.
 
@@ -254,3 +256,118 @@ To support chained jumps later, add cycle detection and a bounded resolution rul
 8. **Which tests prove the design?** Assert both destination and next player for ordinary moves, each jump direction, overshoot, invalid rolls and terminal calls. Checking only positions misses turn bugs.
 
 **Final rehearsal:** explain the numbering choice, draw four boxes, act out a jump and overshoot, then justify injection without insisting every helper is a Strategy class.
+
+## Complete worked interview lesson
+
+### 1. Tell the story before drawing a grid
+
+A player rolls a die, moves forward by that value, and may then jump to a different square. The game records the final position and chooses the next player. The display may arrange numbers in a serpentine grid, but the movement rule is arithmetic on a number, not walking through neighboring screen coordinates.
+
+The supplied PDF uses 0-99 numbering in its overview and later names cell 100 as the finish. Those cannot both be literal indices of the same 100-cell array. This guide resolves the ambiguity explicitly: 0 is off-board, playable squares are 1-100, and exactly 100 wins. Do not mix this model with a zero-based array without a deliberate coordinate conversion.
+
+**Opening script:** “I will model turn order, dice results and a jump map. Before coding, I will fix the finish and overshoot rules because two common variants produce different answers for the same roll.”
+
+### 2. Write the rule contract
+
+| Decision | Chosen rule | Concrete example |
+|---|---|---|
+| Start | Off-board 0 | First roll 4 lands on 4 |
+| Finish | Exactly 100 | 98 plus 2 wins |
+| Overshoot | Stay, but consume the turn | 98 plus 3 stays at 98; next player acts |
+| Jump resolution | At most one jump | 4 to 18 stops at 18 even if 18 starts another jump |
+| Six | Ordinary roll | Six does not grant an extra turn |
+| Shared squares | Allowed | A and B can both stand on 18 |
+| Invalid die output | Dependency error, no committed turn | Roll 0 changes no player or turn state |
+
+“Two players occupy the same cell” is not an inventory conflict. Parking spots are exclusive resources; board positions in this game are not. This is why copying a generic reservation design into every LLD problem makes the model worse.
+
+### 3. Explain ownership and non-responsibilities
+
+**Board** owns immutable finish and jump configuration. Its `destination` function calculates a result without changing the player. It neither rolls dice nor rotates turns.
+
+**Dice** provides a value. Production can use a random implementation; a test can supply a known sequence. A random implementation still has a contract and must never return 0 or 7 for a six-sided die.
+
+**Player** owns identity and current position in this teaching model. Position changes only through Game's accepted-turn path. Exposing unrestricted setters would let a caller teleport to the finish.
+
+**Game** owns ordered players, turn index and winner. It coordinates the dependency call, calculation, position update and terminal decision. A faulty dice must not make Game advance to the next player.
+
+The PDF's pages 2-4 describe a Cell matrix and Jump objects. The simpler number-to-number map here preserves one-jump behavior without requiring a Cell instance for every square. A renderer can build a grid from the same immutable configuration.
+
+### 4. Draw and speak in order
+
+Start with a number line containing 0, 4, 18 and 100. Draw `4 -> 18` in a different colour. Say: “The die produces a landing; the board produces the final destination.” Add a snake `26 -> 9` and explain that both directions share the same lookup operation.
+
+Next draw Game, Player, Board and Dice using the existing class diagram. Put `destination` in Board and `playTurn` in Game. Say: “The function that calculates movement is pure with respect to player state. The coordinator decides when a result becomes a completed turn.”
+
+Finally write three branches beside Game: accepted ordinary/jump, accepted overshoot, and invalid die result. Ask the interviewer to distinguish which branches rotate the turn. This proves the diagram explains behavior instead of merely listing nouns.
+
+### 5. Work a deterministic sequence
+
+Use players A and B, both on 0, with jumps `4 -> 18` and `26 -> 9`. Supply dice values 4, 3, 6, 1, 2 in that order. The die belongs to the game, so its sequence is shared across turns, not restarted for each player.
+
+| Turn | Player / before | Roll | Landing | Final position | Next player |
+|---:|---|---:|---:|---:|---|
+| 1 | A at 0 | 4 | 4 | 18 after ladder | B |
+| 2 | B at 0 | 3 | 3 | 3 | A |
+| 3 | A at 18 | 6 | 24 | 24 | B |
+| 4 | B at 3 | 1 | 4 | 18 after ladder | A |
+| 5 | A at 24 | 2 | 26 | 9 after snake | B |
+
+There is no special case for “already visited ladder.” A jump is evaluated when a move lands on its start. Conversely, a player starting a later turn at a jump endpoint does not automatically resolve that square again before rolling.
+
+Use separate boundary fixtures: A at 98 with roll 3 stays at 98 and yields the turn; A at 98 with roll 2 wins and no next player is scheduled. A fixture with die result 0 should leave A active and unchanged. These are different test cases, not three outcomes of one sequential match.
+
+### 6. Read the critical movement code slowly
+
+`position < 0 || position >= finish` rejects impossible active positions. A player at the finish should already have ended the game; allowing another movement calculation from there hides a lifecycle bug.
+
+`roll < 1 || roll > 6` validates the dependency result. Do not silently clamp 0 to 1, because that fabricates a different game event and makes replay unreliable.
+
+`roll > finish - position` implements exact finish without adding first. For position 98, the remaining distance is 2; a roll of 3 therefore returns 98. Returning the same position is a valid result, not an exception.
+
+`landed == finish` returns victory before jump lookup. Construction already forbids jumps at the finish, but keeping the rule explicit makes the method easier to explain.
+
+`getOrDefault(landed, landed)` applies exactly one jump. A recursive call would silently introduce a different rule and could loop on a cycle.
+
+### 7. Put the calculation inside the turn boundary
+
+This original excerpt is inside the earlier Game model. It assumes a fixed nonempty list of players, immutable validated Board, an injected Dice, and exclusively owned Player state. It is not a complete executable program, and Java has not been run.
+
+```java
+synchronized int playTurn() {
+  if (winner != null) throw new IllegalStateException("Finished");
+  Player current = players.get(turn);
+  int roll = dice.roll();
+  int destination = board.destination(current.position(), roll);
+  current.moveTo(destination);
+  if (destination == board.finish()) winner = current;
+  else turn = (turn + 1) % players.size();
+  return destination;
+}
+```
+
+The validation and calculation happen before `moveTo`. The Player update is a nonthrowing in-memory assignment for a validated destination; no persistence or callback is hidden inside it. The modulo handles more than two players. The terminal branch deliberately does not rotate, while an overshoot reaches the ordinary rotation branch.
+
+The game monitor serializes concurrent calls only in one process; it does not authenticate the caller or deduplicate an online retry. An online command needs player identity, game version and a recorded roll/result. A retry must not roll again after the first turn already committed.
+
+### 8. Validate configuration once
+
+Reject duplicate jump starts before inserting them into the map. Otherwise the second insertion overwrites the first and the requested number of snakes or ladders silently changes. Check every start and end is in 1-99 and that they differ.
+
+For the baseline one-jump rule, a cycle in the map does not cause an infinite resolution loop because only one edge is followed. If the requirement changes to chained jumps, detect cycles when loading the board or define a bounded resolution policy. Merely changing a loop from `if` to `while` changes both semantics and termination risk.
+
+Random board generation is a separate feature. It should produce candidate configurations and validate them before exposing a playable board. Do not generate a new board on every `destination` call or mutate jumps midway through a recorded game.
+
+### 9. Defend choices and rehearse failures
+
+**“Why an interface for Dice?”** “Because randomness is a real dependency. A scripted implementation makes the same scenario reproducible without relying on statistical luck.” A seed alone is less durable than a log of actual accepted roll values when generator code or call order changes.
+
+**“How would you add an extra turn on six?”** Change the Game turn policy after a validated, nonterminal roll. Board should still calculate the same destination. Decide explicitly what happens when a six overshoots.
+
+**“How would you draw 18 on screen?”** Convert its one-based position to a row and column using the display's chosen bottom-up orientation. Keep that conversion out of the domain movement function; it should not change who wins.
+
+**Failure exercise:** make the scripted Dice run out of values. It should throw a clear dependency error, preserving all game-owned state. The dice's own queue may have been consumed by earlier calls; “game unchanged” does not mean rewinding every external dependency automatically.
+
+**Closing script:** “I separated random input, deterministic movement and turn ownership. The most important requirements are exact finish, one jump and which outcomes consume a turn. My tests assert both position and next player. Extensions such as chained jumps, extra turns and replay have explicit owners and do not require turning every square into a behavior-heavy object.”
+
+**Ready to move on:** reproduce the five-turn table, explain 98 plus 3 versus invalid roll 0, and implement a deterministic dice fixture before adding randomness.
