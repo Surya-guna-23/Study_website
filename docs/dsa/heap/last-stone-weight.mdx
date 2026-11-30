@@ -52,6 +52,18 @@ Sort, pop the last two, push the difference, sort again — repeat. Correct but 
 
 We never need the full ordering, only the two largest values. A heap delivers those in `O(log n)` and re-balances in `O(log n)` after each push.
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Stones["Weights 2, 7, 4, 1, 8, 1"] --> Largest["Pop 8 and 7"]
+  Largest --> Difference["Insert difference 1"] --> Repeat["Choose the next two largest from the heap"]
+```
+
+After every smash, the heap must represent exactly the remaining multiset of stone weights. Removing equal stones inserts nothing; removing unequal stones inserts only their positive difference. A max-heap supports the repeated largest-element query without re-sorting the whole multiset.
+
+**Checkpoint:** one stone returns its weight; two equal stones return 0. Do not return the total remaining weight before the simulation reaches at most one stone.
+
 ## Solution
 
 **Approach:** We repeatedly need the two largest values — exactly what a **max-heap** gives in `O(log n)`. Pop twice, push the difference back if it's non-zero, and repeat until at most one stone remains.

@@ -66,6 +66,20 @@ var isValidBrute = function(s) {
 
 The brute force repeatedly hunts for the *innermost* pair. A stack finds it in one pass: the top of the stack is always the most recent unmatched open bracket.
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Open["Read opening round, then opening square"] --> Stack["Square is the most recent unmatched opener"]
+  Stack --> Close{"Next closing bracket?"}
+  Close -->|Square| Match["Pop square and continue"]
+  Close -->|Round| Fail["Reject crossed nesting"]
+```
+
+The stack holds unmatched opening brackets in encounter order. A closing bracket must match the most recent opener, which is why a stack is necessary instead of separate counts. At the end, an empty stack proves no opener was left unmatched.
+
+**Checkpoint:** equal numbers of opening and closing brackets do not prove valid nesting. A closing bracket with an empty stack fails immediately; leftover openers fail at the end.
+
 ## Solution
 
 **Approach:** Push every opening bracket onto a stack. When we hit a closing bracket, the most recently opened bracket (top of the stack) **must** be its matching pair — otherwise the string is invalid. At the end the stack must be empty.

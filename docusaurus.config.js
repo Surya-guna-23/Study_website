@@ -79,21 +79,6 @@ const config = {
 
   plugins: [
     'docusaurus-lunr-search',
-    [
-      'docusaurus-plugin-image-zoom',
-      /** @type {import('docusaurus-plugin-image-zoom').PluginOptions} */
-      ({
-        selector: '.markdown img',
-        background: {
-          light: 'rgba(30, 30, 46, 0.85)',
-          dark: 'rgba(0, 0, 0, 0.9)',
-        },
-        config: {
-          margin: 24,
-          scrollOffset: 0,
-        },
-      }),
-    ],
   ],
 
   themeConfig:

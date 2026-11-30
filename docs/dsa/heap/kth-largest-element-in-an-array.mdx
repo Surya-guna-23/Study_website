@@ -59,6 +59,19 @@ Keep only the `k` largest values. The heap top is the k-th largest. Ideal when `
 
 Partition like quicksort, but recurse into **only the side containing the target index**. The expected work halves each round, giving `n + n/2 + n/4 + ... = O(n)` on average.
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Rank["Second largest of 3, 2, 1, 5, 6, 4"] --> Heap["Min-heap retains 5 and 6: root 5"]
+  Rank --> Select["Quickselect target ascending index n - k = 4"]
+  Select --> Partition["Partition until pivot lands at index 4: value 5"]
+```
+
+Both approaches solve the same rank problem but preserve different state. The heap keeps the best k values; quickselect fixes a pivot's final sorted position and discards the irrelevant partition. Quickselect need not sort either retained side fully.
+
+**Checkpoint:** duplicate values still occupy ranks. Quickselect has quadratic worst-case time with repeatedly poor pivots; its expected linear time is not an unconditional worst-case guarantee, and recursive variants also consume stack space.
+
 ## Solution
 
 **Approach 1 — min-heap of size k:** Keep the `k` largest values; the heap's minimum is the answer. `O(n log k)` time, `O(k)` space.

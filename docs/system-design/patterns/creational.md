@@ -44,6 +44,19 @@ classDiagram
 
 ## Factory Method {#factory-method}
 
+```mermaid
+sequenceDiagram
+    participant Client
+    participant CsvJob
+    participant Formatter
+    Client->>CsvJob: export(3), inherited workflow
+    CsvJob->>CsvJob: formatter(), subclass creation hook
+    CsvJob->>Formatter: format(3)
+    Formatter-->>Client: formatted report through workflow
+```
+
+Read the self-call as a creation decision inside a stable workflow. The client chooses a creator; the workflow depends on the product contract, not on a concrete formatter constructor.
+
 **Problem and concrete example.** A reporting workflow always renders and delivers a report, but a CSV exporter and an HTML exporter need different formatter objects. If the base workflow constructs a CSV formatter directly, every new export type changes that workflow. Move just the creation choice behind an overridable method.
 
 **Participants.** `ExportJob` is the creator and owns the stable workflow; `CsvJob` is a concrete creator; `Formatter` is the product contract; the lambda below is a concrete product. A client chooses the creator.
@@ -70,6 +83,17 @@ final class CsvJob extends ExportJob {
 [Supplied Factory Method PDF — not reviewed](https://drive.google.com/file/d/1nsb2UJ1y8YTYSCllNDu7xx-YuxfRRUAg/view?usp=drive_link).
 
 ## Abstract Factory {#abstract-factory}
+
+```mermaid
+flowchart LR
+    Screen["Screen selects one family"] --> Factory["DarkUi factory"]
+    Factory --> Button["Dark button"]
+    Factory --> Checkbox["Dark checkbox"]
+    Button --> Family["Compatible products used together"]
+    Checkbox --> Family
+```
+
+Both arrows originate from the same selected factory. The guarantee is family compatibility, not that the button and checkbox have the same interface.
 
 **Problem and concrete example.** A desktop application needs a light button with a light checkbox, or a dark button with a dark checkbox. Choosing those independently can accidentally mix families. Give the client one factory that supplies every product in a selected family.
 
@@ -99,6 +123,17 @@ final class DarkUi implements UiFactory {
 [Supplied Abstract Factory PDF — not reviewed](https://drive.google.com/file/d/1iyouXyHYdbhTyptjN17oqFW8RmGKTQ87/view?usp=drive_link).
 
 ## Builder {#builder}
+
+```mermaid
+flowchart LR
+    Required["Required query"] --> Builder["Mutable construction state"]
+    Options["Optional limit and filters"] --> Builder
+    Builder --> Validate{"Complete configuration valid?"}
+    Validate -->|Yes| Product["New immutable Search"]
+    Validate -->|No| Error["Reject construction"]
+```
+
+The validation boundary is where a partially configured builder becomes a usable product. Immutable collection ownership requires defensive copies; returning the builder's mutable list would cross that boundary incorrectly.
 
 **Problem and concrete example.** A search request has a required query and optional page size, sort order, filters, and timeout. Positional constructors become unreadable and partially configured mutable requests can escape. A builder collects choices, then validates and creates the finished value.
 
@@ -132,6 +167,16 @@ final class SearchBuilder {
 
 ## Singleton {#singleton}
 
+```mermaid
+flowchart TD
+    LoaderA["Class loader A"] --> InstanceA["EncodingRegistry INSTANCE A"]
+    ClientA["Client in scope A"] --> InstanceA
+    ClientB["Another client in scope A"] --> InstanceA
+    LoaderB["Separate defining class loader B"] --> InstanceB["Separate INSTANCE B"]
+```
+
+The scope boundary is essential: two processes or defining class loaders do not share a Java singleton. One safely published instance also does not make arbitrary mutable state safe for concurrent use.
+
 **Problem and concrete example.** A process wants one immutable registry of supported encodings. Uncontrolled construction wastes loading work and may create conflicting registries. A singleton constrains access to one instance in a defined scope; first ask whether a shared dependency provided at startup would suffice.
 
 **Participants.** The singleton class owns its instance and creation restriction; clients obtain that instance. A Java enum provides a compact instance mechanism, while application services should preferably receive the registry as a dependency.
@@ -156,6 +201,18 @@ enum EncodingRegistry {
 [Supplied Singleton PDF — not reviewed](https://drive.google.com/file/d/1P_ptiVovd0ERLtMqVbgJVd9r5mYme-k_/view?usp=drive_link).
 
 ## Object Pool {#object-pool}
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Leased: acquire exclusive lease
+    Leased --> Resetting: close lease
+    Resetting --> Idle: healthy and reset
+    Resetting --> Discarded: broken resource
+    Discarded --> [*]
+```
+
+This is the resource lifecycle, not a promise that the small interface sketch implements it. Capacity counts leased resources too; timeout and shutdown policies belong to the pool, while the borrower owns timely lease closure.
 
 **Problem and concrete example.** Opening a database connection is expensive and the database permits only a bounded number. Creating one per query is wasteful; sharing one concurrently is unsafe. A pool lends exclusive temporary access to one of several resources and takes it back afterward.
 
@@ -190,6 +247,17 @@ final class QueryRunner {
 [Supplied Object Pool PDF — not reviewed](https://drive.google.com/file/d/1NymzCEjJq7c_w1XQrjpt77xk-M1KrvWo/view?usp=drive_link).
 
 ## Prototype — supplemental repository topic {#prototype}
+
+```mermaid
+flowchart LR
+    Original["Original Label"] --> OriginalList["Owned tags list A"]
+    Original -->|copy| Copy["New Label"]
+    Copy --> CopyList["Owned tags list B"]
+    OriginalList --> Text["Immutable tag strings may be shared"]
+    CopyList --> Text
+```
+
+Separate the identity of the outer object from the identity of its mutable children. A new outer object with the same mutable list is only a shallow copy; the example instead creates independent list containers.
 
 **Problem and concrete example.** A drawing editor has a configured “warning label” with text, colors, and tags. A user duplicates it and edits the copy. Rebuilding every setting externally exposes implementation details and easily misses fields. Let the configured object define its own copy contract.
 

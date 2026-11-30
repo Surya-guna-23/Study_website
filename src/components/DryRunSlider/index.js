@@ -1,42 +1,18 @@
 import React, {useState, useCallback, useEffect, useRef} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import VizBoard from './VizBoard';
+import ZoomableVisual from '@site/src/components/ZoomableVisual';
 import styles from './styles.module.css';
 
 /** Renders an image (baseUrl-aware) that can be clicked to zoom. */
-function SlideImage({src, alt, onZoom}) {
+function SlideImage({src, alt}) {
   const resolved = useBaseUrl(src);
   return (
-    <img
+    <ZoomableVisual label={alt}><img
       className={styles.image}
       src={resolved}
       alt={alt}
-      onClick={onZoom}
-      title="Click to zoom"
-    />
-  );
-}
-
-/** Fullscreen lightbox overlay for a zoomed slide. */
-function Lightbox({src, alt, onClose}) {
-  const resolved = useBaseUrl(src);
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className={styles.lightbox} onClick={onClose} role="dialog" aria-modal="true">
-      <button className={styles.lightboxClose} onClick={onClose} aria-label="Close">
-        ✕
-      </button>
-      <img
-        className={styles.lightboxImg}
-        src={resolved}
-        alt={alt}
-        onClick={(e) => e.stopPropagation()}
-      />
-    </div>
+    /></ZoomableVisual>
   );
 }
 
@@ -58,7 +34,6 @@ export default function DryRunSlider({steps = [], title, autoPlay = true, interv
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [zoom, setZoom] = useState(false);
   const timer = useRef(null);
   const total = steps.length;
 
@@ -126,10 +101,9 @@ export default function DryRunSlider({steps = [], title, autoPlay = true, interv
           <SlideImage
             src={step.img}
             alt={step.caption ?? `Step ${index + 1}`}
-            onZoom={() => setZoom(true)}
           />
         )}
-        {step.viz && <VizBoard viz={step.viz} />}
+        {step.viz && <ZoomableVisual label={step.caption || 'Dry-run board'}><VizBoard viz={step.viz} /></ZoomableVisual>}
         {step.caption && <div className={styles.caption}>{step.caption}</div>}
 
         {Array.isArray(step.state) && step.state.length > 0 && (
@@ -188,13 +162,6 @@ export default function DryRunSlider({steps = [], title, autoPlay = true, interv
         </button>
       </div>
 
-      {zoom && step.img && (
-        <Lightbox
-          src={step.img}
-          alt={step.caption ?? `Step ${index + 1}`}
-          onClose={() => setZoom(false)}
-        />
-      )}
     </div>
   );
 }

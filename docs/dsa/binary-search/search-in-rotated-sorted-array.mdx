@@ -39,6 +39,18 @@ You must write an algorithm with $O(\log n)$ runtime complexity.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Range["4, 5, 6, 7, 0, 1, 2; target 0"] --> Half["Left half 4 through 7 is sorted"]
+  Half --> Check["0 is outside that value range"] --> Keep["Discard left half; search 0, 1, 2"]
+```
+
+The midpoint splits a distinct rotated sorted array into at least one sorted half. Check whether the target is inside that half's endpoint range before deciding which half to discard. The retained interval must still contain the target if it exists; do not compare only with the midpoint as in ordinary binary search.
+
+**Checkpoint:** check midpoint equality before excluding it. Test targets at both endpoints, a missing target, and an unrotated array; duplicates require a different ambiguity-handling rule.
+
 ## Solution
 
 **Approach — Modified Binary Search:**

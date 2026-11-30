@@ -36,6 +36,20 @@ An **anagram** is a word formed by rearranging the letters of another word, usin
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Eat["eat"] --> Key["Sorted key: aet"]
+  Tea["tea"] --> Key
+  Tan["tan"] --> Other["Sorted key: ant"]
+  Key --> Group["One group: eat, tea"]
+```
+
+Sorting removes order but preserves every character's multiplicity. Two strings therefore share a key exactly when they are anagrams under the problem's lowercase-letter alphabet. A set of characters would lose counts and incorrectly group `ab` with `aab`.
+
+**Checkpoint:** repeated empty strings share the empty key. Output group order is not part of the answer unless the caller explicitly requires it.
+
 ## Solution
 
 **Approach:** For each string, sort its characters alphabetically to create a canonical key. All anagrams will produce the same sorted key. Use a `Map` to group strings by their sorted key.

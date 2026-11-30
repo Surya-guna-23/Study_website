@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="390" viewBox="0 0 820 390" role="img" aria-labelledby="title desc">
+  <title id="title">Touching intervals do not overlap</title>
+  <desc id="desc">Existing booking A is 09:00 to 10:00. Alternative request B, 10:00 to 11:00, is compatible. Alternative request C, 09:30 to 10:30, overlaps A for thirty minutes. Start endpoints are included and end endpoints excluded.</desc>
+  <rect width="820" height="390" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">Touching is not overlapping</text>
+    <text x="28" y="66" font-size="16">One room or vehicle. B and C are alternative requests against existing booking A.</text>
+    <path d="M170 99V306M350 99V306M530 99V306M710 99V306" stroke="#bac7ce" stroke-dasharray="4 4"/>
+    <g font-size="16" text-anchor="middle"><text x="170" y="93">09:00</text><text x="350" y="93">10:00</text><text x="530" y="93">11:00</text><text x="710" y="93">12:00</text></g>
+    <g font-size="17"><text x="28" y="153">Existing A</text><text x="28" y="220">Request B</text><text x="28" y="287">Request C</text></g>
+    <rect x="170" y="126" width="180" height="39" fill="#4d626f"/>
+    <rect x="350" y="193" width="180" height="39" fill="#c4eadd"/>
+    <rect x="260" y="260" width="180" height="39" fill="#f5ded2"/>
+    <rect x="260" y="260" width="90" height="39" fill="#e9aa91"/>
+    <g stroke-width="3"><circle cx="170" cy="145.5" r="5" fill="#4d626f" stroke="#4d626f"/><circle cx="350" cy="145.5" r="5" fill="#fff" stroke="#4d626f"/><circle cx="350" cy="212.5" r="5" fill="#176b57" stroke="#176b57"/><circle cx="530" cy="212.5" r="5" fill="#fff" stroke="#176b57"/><circle cx="260" cy="279.5" r="5" fill="#a33c28" stroke="#a33c28"/><circle cx="440" cy="279.5" r="5" fill="#fff" stroke="#a33c28"/></g>
+    <text x="570" y="220" font-size="17" font-weight="700" fill="#176b57">ACCEPT: starts as A ends</text>
+    <text x="470" y="287" font-size="17" font-weight="700" fill="#a33c28">REJECT: overlaps A from 09:30 to 10:00</text>
+    <text x="28" y="338" font-size="16">Filled endpoint = included start. Open endpoint = excluded end.</text>
+    <text x="28" y="372" font-size="18" font-weight="700">Overlap test: A.start &lt; C.end AND C.start &lt; A.end. Both must hold.</text>
+  </g>
+</svg>

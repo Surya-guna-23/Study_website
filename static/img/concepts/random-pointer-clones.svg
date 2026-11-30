@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" role="img" aria-labelledby="title desc">
+  <title id="title">Interleaving makes each clone addressable through its original</title>
+  <desc id="desc">A, clone A, B, clone B, C, clone C form one temporary next chain. Original A random points to C. Clone A random must point to C next, which is clone C. Finally original and cloned next chains are separated. Only A's random link is illustrated.</desc>
+  <defs><marker id="next" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#4d626f"/></marker><marker id="random" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a33c28"/></marker></defs>
+  <rect width="800" height="480" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">Same value is not the same node</text>
+    <text x="28" y="66" font-size="16">A', B', C' are new objects. Only A's random link is shown.</text>
+    <text x="28" y="99" font-size="17" font-weight="700">1. Interleave copies, then translate the random target</text>
+    <g fill="#edf1f5" stroke="#4d626f" stroke-width="2"><rect x="40" y="171" width="76" height="48"/><rect x="280" y="171" width="76" height="48"/><rect x="520" y="171" width="76" height="48"/></g>
+    <g fill="#d9efe7" stroke="#176b57" stroke-width="2"><rect x="160" y="171" width="76" height="48"/><rect x="400" y="171" width="76" height="48"/><rect x="640" y="171" width="76" height="48"/></g>
+    <g stroke="#4d626f" stroke-width="2" marker-end="url(#next)"><path d="M116 195H156"/><path d="M236 195H276"/><path d="M356 195H396"/><path d="M476 195H516"/><path d="M596 195H636"/></g>
+    <g font-size="22" font-weight="700" text-anchor="middle"><text x="78" y="202">A</text><text x="198" y="202">A'</text><text x="318" y="202">B</text><text x="438" y="202">B'</text><text x="558" y="202">C</text><text x="678" y="202">C'</text></g>
+    <path d="M78 169V132H558V167" fill="none" stroke="#a33c28" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#random)"/>
+    <text x="295" y="124" font-size="15" fill="#a33c28">A.random = C</text>
+    <path d="M198 221V263H678V223" fill="none" stroke="#a33c28" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#random)"/>
+    <text x="301" y="287" font-size="16" fill="#a33c28">A'.random = A.random.next = C'</text>
+    <text x="28" y="326" font-size="17" font-weight="700">2. Detach: restore originals and retain an independent copy</text>
+    <g fill="#edf1f5" stroke="#4d626f"><rect x="40" y="347" width="76" height="44"/><rect x="160" y="347" width="76" height="44"/><rect x="280" y="347" width="76" height="44"/></g>
+    <g fill="#d9efe7" stroke="#176b57"><rect x="440" y="347" width="76" height="44"/><rect x="560" y="347" width="76" height="44"/><rect x="680" y="347" width="76" height="44"/></g>
+    <g stroke="#4d626f" stroke-width="2" marker-end="url(#next)"><path d="M116 369H156"/><path d="M236 369H276"/><path d="M516 369H556"/><path d="M636 369H676"/></g>
+    <g font-size="22" text-anchor="middle"><text x="78" y="376">A</text><text x="198" y="376">B</text><text x="318" y="376">C</text><text x="478" y="376">A'</text><text x="598" y="376">B'</text><text x="718" y="376">C'</text></g>
+    <text x="40" y="422" font-size="16">Original random: A to C</text><text x="440" y="422" font-size="16">Copied random: A' to C'</text>
+    <text x="28" y="459" font-size="17" font-weight="700" fill="#176b57">No copied next or random link may point back into the original list.</text>
+  </g>
+</svg>

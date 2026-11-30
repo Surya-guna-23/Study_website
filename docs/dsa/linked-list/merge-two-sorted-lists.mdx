@@ -36,6 +36,19 @@ Return the head of the merged linked list.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Heads["Heads 1 and 2"] --> Emit["Attach 1 to output tail"]
+  Emit --> Advance["Advance only the list that supplied 1"]
+  Advance --> Compare["Compare its next head 3 with 2"]
+```
+
+The output prefix remains sorted and contains exactly the nodes already consumed. The smaller head is safe to append because every unconsumed node in either list is at least as large. A dummy head removes the special case for the first attachment; the result starts at its next link.
+
+**Checkpoint:** once one list ends, attach the other remainder directly. The dummy is a construction aid and must not appear as an extra data node in the returned list.
+
 ## Solution
 
 **Approach:** Use a dummy node and a pointer `temp`. Compare values from both lists and attach the smaller node. When one list is exhausted, append the remainder of the other.

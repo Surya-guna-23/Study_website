@@ -31,6 +31,20 @@ Given `n` pairs of parentheses, generate **all combinations** of well-formed par
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Prefix["n = 2; prefix has one open bracket"] --> Open["Add open: counts 2 open, 0 close"]
+  Prefix --> Close["Add close: counts 1 open, 1 close"]
+  Open --> Nested["Complete nested pair"]
+  Close --> Next["Only an open bracket is legal next"]
+```
+
+Every generated prefix maintains `0 <= close <= open <= n`. That invariant rejects invalid prefixes immediately rather than generating every length-2n string and checking afterward. A completed prefix satisfying the counts is balanced automatically.
+
+**Checkpoint:** at equal open/close counts, adding a closing bracket is illegal. There are Catalan-number-many answers, and materializing each length-2n string adds a linear output-copy cost.
+
 ## Solution
 
 **Approach (backtracking):** Build the string one character at a time. Track how many open and close brackets we've placed:
@@ -40,7 +54,7 @@ Given `n` pairs of parentheses, generate **all combinations** of well-formed par
 
 When the string reaches length `2n` it is a valid combination — record it.
 
-- **Time Complexity:** $O(4^n / \sqrt n)$ — the *n*-th Catalan number of valid strings.
+- **Time Complexity:** $O(4^n / \sqrt n)$ — materializing $C_n$ valid strings of length $2n$ costs $O(n C_n)$, where $C_n = \Theta(4^n / n^{3/2})$.
 - **Space Complexity:** $O(n)$ — recursion depth (excluding the output).
 
 <Tabs groupId="lang">

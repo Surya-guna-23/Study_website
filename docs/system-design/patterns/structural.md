@@ -46,6 +46,15 @@ classDiagram
 
 ## Decorator {#decorator}
 
+```mermaid
+flowchart LR
+    Checkout["Checkout calls cents"] --> Outer["Milk: add 40"]
+    Outer --> Inner["Milk: add 40"] --> Coffee["Coffee: return 200"]
+    Coffee -.-> Total["Return outward: 200, 240, 280"]
+```
+
+Every layer exposes the same `Drink` operation. Work flows inward and results return outward, so wrapper order matters whenever operations do not commute.
+
 **Problem and concrete example.** A coffee shop offers milk, syrup, both, or double milk. A subclass for every combination grows exponentially. Wrap a basic drink with independently composable additions instead.
 
 **Participants.** `Drink` is the component interface; `Coffee` is the concrete component; `Milk` is a decorator containing another `Drink`; checkout is the client. A common abstract decorator base is optional when the interface is small.
@@ -72,6 +81,16 @@ record Milk(Drink inner) implements Drink {
 [Supplied Decorator PDF — not reviewed](https://drive.google.com/file/d/19W73JBOtOtOzIHmKBA-4ACqCXwv60pB0/view?usp=drive_link).
 
 ## Proxy {#proxy}
+
+```mermaid
+flowchart LR
+    Client["Directory request"] --> Proxy{"Permission allowed?"}
+    Proxy -->|No| Denied["Reject; backend call count stays zero"]
+    Proxy -->|Yes| Real["Call real directory once"]
+    Real --> Result["Return result through same interface"]
+```
+
+The important observation is the absent backend call on denial. A proxy controls access; it cannot enforce security if the caller can bypass it and reach the real subject directly.
 
 **Problem and concrete example.** An employee directory has a costly remote backend and access must be checked before data is returned. A proxy presents the directory interface but controls whether and when the real directory is called. Other proxy motives include lazy creation and remote invocation.
 
@@ -101,6 +120,15 @@ record GuardedDirectory(
 
 ## Composite — file system {#composite}
 
+```mermaid
+flowchart TD
+    Root["Folder: total 30 bytes"] --> File["File: 10 bytes"]
+    Root --> Nested["Folder: total 20 bytes"]
+    Nested --> Child["File: 20 bytes"]
+```
+
+The caller asks every node the same question. Leaves answer directly, while groups recursively combine child answers. This diagram is a tree; symlinks or shared nodes require explicit cycle and double-counting policies.
+
 **Problem and concrete example.** A file explorer calculates total bytes for either one file or an arbitrarily nested folder. Repeated `instanceof File` / `instanceof Folder` branches spread tree knowledge across clients. A shared node interface lets a folder recursively ask its children for the same operation.
 
 **Participants.** `Entry` is the component; `FileEntry` is a leaf; `Folder` is the composite containing entries; the explorer is the client. Child management belongs to the folder rather than forcing files to pretend they can contain children.
@@ -128,6 +156,16 @@ record Folder(java.util.List<Entry> children) implements Entry {
 
 ## Adapter {#adapter}
 
+```mermaid
+flowchart LR
+    Shipping["Shipping expects kilograms"] --> Adapter["MetricScale adapter"]
+    Adapter --> Legacy["Legacy scale reports 10 pounds"]
+    Legacy --> Convert["Multiply by 0.45359237"]
+    Convert --> Result["Return 4.5359237 kilograms"]
+```
+
+The adapted boundary changes representation, not the shipping domain's contract. Unit conversion, vendor errors and invalid measurements all need deliberate translation at the same boundary.
+
 **Problem and concrete example.** Shipping code expects kilograms, but a legacy scale reports pounds. Changing the shipping interface to expose pounds leaks a vendor detail into every client. An adapter converts the legacy contract into the contract the application already understands.
 
 **Participants.** `MetricScale` is the target interface; `PoundScale` is the adaptee; `ScaleAdapter` implements the target and contains the adaptee; shipping is the client.
@@ -151,6 +189,20 @@ record ScaleAdapter(PoundScale legacy) implements MetricScale {
 [Supplied Adapter PDF — not reviewed](https://drive.google.com/file/d/1BKx6HITzyw-c1RjX4372aH_L4b1-5S1w/view?usp=drive_link).
 
 ## Facade {#facade}
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant Facade
+    participant Projector
+    participant Lights
+    UI->>Facade: start(title)
+    Facade->>Projector: powerOn()
+    Facade->>Projector: play(title)
+    Facade->>Lights: dim()
+```
+
+One convenient entry point hides a sequence of operations, not a transaction. If playback fails after power-on, the facade needs an explicit compensation or retry policy; the diagram does not imply automatic rollback.
 
 **Problem and concrete example.** To start a movie, an app must power the projector, select a stream, and dim the lights. Every UI repeats that sequence and knows all subsystem APIs. A facade exposes a task-oriented operation without preventing advanced clients from using the subsystems directly.
 
@@ -180,6 +232,16 @@ record MovieFacade(Projector projector, Lights lights) {
 
 ## Bridge {#bridge}
 
+```mermaid
+flowchart LR
+    Normal["Normal notice"] --> Channel["Channel contract"]
+    Urgent["Urgent notice"] --> Channel
+    Channel --> Email["Email implementation"]
+    Channel --> Sms["SMS implementation"]
+```
+
+Urgency and transport are independently selected dimensions. Two urgency choices and two transports compose into four combinations without four cross-product subclasses; adding a transport need not change the urgency classes.
+
 **Problem and concrete example.** Notifications vary by urgency (normal or urgent) and delivery channel (email or SMS). Inheritance for every pairing produces `UrgentEmail`, `UrgentSms`, `NormalEmail`, and so on. Split the two dimensions and connect them through composition.
 
 **Participants.** `Notice` is the abstraction; `UrgentNotice` refines it; `Channel` is the implementor interface; email/SMS implementations deliver messages. Here “abstraction” refers to the high-level domain API, not merely the Java `abstract` keyword.
@@ -208,6 +270,19 @@ final class UrgentNotice extends Notice {
 [Supplied Bridge PDF — not reviewed](https://drive.google.com/file/d/1byU7bYbjdkhIFU2je3Ck8IqjrFZvrRkr/view?usp=drive_link).
 
 ## Flyweight — word processor {#flyweight}
+
+![Three letter-A occurrences retain separate positions while referencing one immutable letter, font and size configuration.](/img/concepts/flyweight-occurrences.svg)
+
+Imagine dragging just the second A to another line. Its occurrence coordinates change; the other two letters stay put because position is not stored in the shared glyph. The memory saving comes from avoiding repeated representation data, not from eliminating the per-occurrence records. A cache key missing font or size would incorrectly merge different representations.
+
+```mermaid
+flowchart LR
+    First["Occurrence: row 1, column 2"] --> Shared["Shared glyph: A, font, size"]
+    Second["Occurrence: row 8, column 4"] --> Shared
+    Third["Occurrence: row 9, column 1"] --> Other["Different-size A: different glyph"]
+```
+
+Coordinates remain per occurrence; only immutable representation is shared. The cache key must include every shared property that changes rendering, so two different font sizes cannot reuse the same glyph entry.
 
 **Problem and concrete example.** A long document contains thousands of occurrences of the same letter in the same font. Storing identical glyph metadata on every occurrence wastes memory. Share the immutable representation, but keep position and selection state separate for each occurrence.
 

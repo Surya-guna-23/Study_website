@@ -40,6 +40,19 @@ You may not modify the values in the list's nodes. Only nodes themselves may be 
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Original["1 to 2 to 3 to 4 to 5"] --> First["Attach back node 5 after front node 1"]
+  First --> Next["Attach back node 4 after front node 2"]
+  Next --> End["Middle node 3 ends list: 1, 5, 2, 4, 3"]
+```
+
+The shown stack supplies nodes from the back while the forward pointer supplies nodes from the front. Save the next forward node before rewiring, stop when the two fronts meet or cross, and terminate the final tail. Otherwise old links can form a cycle.
+
+**Checkpoint:** test even and odd lengths and verify each original node appears once. This stack version uses linear space; splitting, reversing the second half and weaving is a separate constant-space alternative.
+
 ## Solution
 
 **Approach:** Push all nodes (except head) onto a stack. Then alternate — pick from the front (`curr.next`) and from the back (stack pop). Stop when we reach the middle.

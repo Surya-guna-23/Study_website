@@ -20,6 +20,8 @@ description: Bounded public PDF access and extraction results, separate from sem
 
 ## Per-source results
 
+The results below preserve the **2026-11-01 access snapshot**. Later semantic review is recorded separately in [Case-study review update](#case-study-review-update).
+
 **New** = downloaded successfully in this pass (HTTP 200); **Reused** = existing local PDF, no new access request. **OK x/y** = extraction attempted successfully on all y pages, with non-whitespace text on x pages; this does not certify that every visual element was extracted. Multiple notes for one topic remain separate rows and distinct IDs remain separate files.
 
 | Topic | Original notes URL | Download | Pages | Text extraction |
@@ -89,3 +91,18 @@ These observations refer only to the **complete extracted text** of the three na
 - **Proxy, pages 2–3:** the example distinguishes read access for USER/ADMIN from creation restricted to ADMIN. Its extracted client invokes `getEmployeeInfo()` without an argument although the interface requires an integer ID. This is a static text inconsistency, not a reported compiler result; no Java was executed.
 
 No additional semantic findings are claimed for the opening-only samples. Public availability is not permission to republish the source PDFs.
+
+## Case-study review update
+
+**2026-11-30:** reused the downloaded PDFs' complete page-delimited text extracts, without another download. Seven additional case-study PDFs (70 pages total) received full extracted-text reading, replacing their earlier opening-only scope. Embedded diagrams were not visually verified; no OCR or Java execution occurred. The two Car Rental texts cover substantially the same design and are not counted as separate topics.
+
+| Guide | Pages text-read | Review focus and deliberate teaching choice |
+|---|---:|---|
+| [Tic Tac Toe](case-studies/tic-tac-toe.md) | 5 | Board/game responsibilities, invalid moves and terminal evaluation |
+| [Elevator](case-studies/elevator.md) | 13 | Hall/internal calls, selection versus routing, printed queues and dispatchers; event-loop guards are extensions |
+| [Car Rental](case-studies/car-rental.md) | 11 + 11 | Per-store managers, repository boundary and per-vehicle atomic reservation; half-open UTC intervals are a teaching choice |
+| [Snake and Ladder](case-studies/snake-and-ladder.md) | 5 | Explicitly resolve the PDF's 0–99 versus cell-100 ambiguity; choose exact finish |
+| [BookMyShow](case-studies/bookmyshow.md) | 13 | Printed Show seat-lock ordering and simulated payment; expiring ownership tokens are an extension |
+| [Vending Machine](case-studies/vending-machine.md) | 12 | State delegation and printed refund/constructor shortcuts; escrow and hardware recovery are original guidance |
+
+Together with the prior six-page Parking review, this covers **all eight supplied case-study PDFs, not all 37 PDFs in the catalog**. Cases without PDFs are still identified as such; Inventory's separate repository and the payment Zoho note remain unreviewed. Historical download results above are not a claim of current remote availability.

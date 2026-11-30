@@ -66,6 +66,20 @@ var combinationSumSorted = function(candidates, target) {
 };
 ```
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Start["Candidates 2, 3; target 7"] --> Pick["Pick 2: remainder 5, same candidate index"]
+  Start --> Skip["Skip 2: only candidate 3 remains available"]
+  Pick --> Again["Pick 2 again: remainder 3"]
+  Again --> Finish["Move to 3 and pick: solution 2, 2, 3"]
+```
+
+The candidate index never decreases, so combinations are generated in one canonical order rather than all permutations. Reusing a positive candidate decreases the remainder; skipping advances the index. These two progress measures ensure termination under the positive, distinct-candidate constraints.
+
+**Checkpoint:** the pick branch keeps the same index; changing it would forbid reuse. Undo the picked value before the skip branch, and copy completed paths rather than saving a mutable shared array.
+
 ## Solution
 
 **Approach:** Backtrack with a `start` index. At each call we may either:
@@ -77,8 +91,8 @@ Never allowing the index to go backwards is what prevents permutations of the sa
 
 **Pruning:** stop as soon as the remainder goes negative, or the start index runs off the end.
 
-- **Time Complexity:** roughly `O(n^(T/m))` — where `T` is the target and `m` the smallest candidate (bounded by the recursion tree size).
-- **Space Complexity:** $O(T/m)$ — maximum recursion depth.
+- **Time Complexity:** exponential in the search depth; count the explored pick/skip tree plus copying each successful output of up to $O(T/m)$ values. Here $T$ is the target and $m$ the smallest candidate.
+- **Space Complexity:** $O(n + T/m)$ excluding output for this pick/skip version: a call chain can include both candidate-skipping frames and repeated picks. The loop-based alternative avoids separate skip frames.
 
 <Tabs groupId="lang">
 <TabItem value="js" label="JavaScript">

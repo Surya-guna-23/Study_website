@@ -42,6 +42,19 @@ You must write an algorithm that runs in $O(\log n)$ time.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Range["4, 5, 6, 7, 0, 1, 2"] --> Left["Left half sorted: save candidate 4"]
+  Left --> Right["Search right half 0, 1, 2"]
+  Right --> Done["Entire remaining interval sorted: candidate 0"]
+```
+
+Keep the best minimum seen in discarded sorted portions while searching the unresolved interval. A sorted half's first value is its minimum, so recording that endpoint makes discarding the rest safe. When the whole active interval is sorted, its first value finishes the search.
+
+**Checkpoint:** an unrotated array should finish immediately. This reasoning relies on distinct values; duplicates can make sorted-half identification ambiguous and destroy the logarithmic worst-case guarantee.
+
 ## Solution
 
 **Approach — Modified Binary Search:**

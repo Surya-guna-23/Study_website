@@ -59,6 +59,20 @@ Each state only needs the **previous two** values, so the whole `dp` array colla
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  One["Ways to step 2 = 2"] --> LastOne["Finish with one step"]
+  Two["Ways to step 1 = 1"] --> LastTwo["Finish with two steps"]
+  LastOne --> Total["Ways to step 3 = 2 + 1 = 3"]
+  LastTwo --> Total
+```
+
+Every route to step n ends with either one step from n minus one or two steps from n minus two. These cases are disjoint and exhaustive, so add their counts. There is one way to reach step zero: take no steps. That base case makes the recurrence count the single two-step route correctly.
+
+**Checkpoint:** rolling variables must both read their old values before shifting. Memoization removes repeated subproblems but still uses a recursion stack; the final iterative version needs only two previous counts.
+
 ## Solution
 
 <Tabs groupId="lang">

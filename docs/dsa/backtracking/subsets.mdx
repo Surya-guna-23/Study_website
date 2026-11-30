@@ -63,6 +63,22 @@ var subsetsBitmask = function(nums) {
 };
 ```
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Root["Input: 1, 2"] --> Include["Include 1"]
+  Root --> Exclude["Exclude 1"]
+  Include --> Both["Include 2: subset 1, 2"]
+  Include --> One["Exclude 2: subset 1"]
+  Exclude --> Two["Include 2: subset 2"]
+  Exclude --> Empty["Exclude 2: empty subset"]
+```
+
+Each root-to-leaf path encodes one include/exclude decision per input position. Distinct inputs therefore produce exactly one path for every subset, including the empty one. Pop after the include branch to restore the path before exploring exclusion.
+
+**Checkpoint:** n values generate `2^n` subsets, but storing them costs more than one unit per subset because their elements must be copied. A reference to the live path would make saved results change during backtracking.
+
 ## Solution
 
 **Approach (include / exclude):** For every element there are exactly two choices — put it in the current subset or leave it out. Recursing on those two branches for all `n` elements enumerates all `2ⁿ` subsets. When the index reaches the end of the array, the current path is a complete subset.

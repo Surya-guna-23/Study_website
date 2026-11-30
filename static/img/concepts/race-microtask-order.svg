@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="430" viewBox="0 0 840 430" role="img" aria-labelledby="title desc">
+  <title id="title">An extra rejection hop changes which race reaction runs first</title>
+  <desc id="desc">Input A is already rejected, input B already fulfilled, in that order. With then(resolve,reject), A's first reaction rejects the race. With then(resolve).catch(reject), the first job forwards A's rejection and queues its catch behind B's reaction, so B incorrectly wins.</desc>
+  <rect width="840" height="430" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">The extra microtask is observable behavior</text>
+    <text x="28" y="65" font-size="16">Input order: already-rejected A, then already-fulfilled B. Read jobs left to right.</text>
+    <text x="28" y="106" font-size="18" font-weight="700" fill="#176b57">Correct: then(resolve, reject)</text>
+    <rect x="28" y="123" width="242" height="81" fill="#d9efe7" stroke="#176b57"/><rect x="300" y="123" width="242" height="81" fill="#edf1f5" stroke="#687881"/>
+    <text x="44" y="151" font-size="17" font-weight="700">Job 1: reject with A</text><text x="44" y="182" font-size="16">Race settles as rejected A.</text>
+    <text x="316" y="151" font-size="17" font-weight="700">Job 2: fulfill with B</text><text x="316" y="182" font-size="16">Ignored: race already settled.</text>
+    <text x="28" y="248" font-size="18" font-weight="700" fill="#a33c28">Incorrect: then(resolve).catch(reject)</text>
+    <g fill="#f6ece3" stroke="#ad7950"><rect x="28" y="265" width="242" height="83"/><rect x="300" y="265" width="242" height="83"/><rect x="572" y="265" width="240" height="83"/></g>
+    <text x="44" y="295" font-size="17" font-weight="700">Job 1: forward A's rejection</text><text x="44" y="326" font-size="16">Queue catch(A) behind job 2.</text>
+    <text x="316" y="295" font-size="17" font-weight="700">Job 2: fulfill with B</text><text x="316" y="326" font-size="16">Race settles as B: wrong.</text>
+    <text x="588" y="295" font-size="17" font-weight="700">Job 3: catch(A) runs</text><text x="588" y="326" font-size="16">Too late to change the result.</text>
+    <text x="28" y="391" font-size="18" font-weight="700">Attach both handlers to each input in the same then call.</text>
+    <text x="28" y="418" font-size="15">This compares processed settlement reactions, not the wall-clock start time of async work.</text>
+  </g>
+</svg>

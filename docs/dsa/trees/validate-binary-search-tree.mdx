@@ -73,6 +73,19 @@ var isValidBSTInorder = function(root) {
 
 Carry a valid `(min, max)` interval down the recursion, tightening it at each turn. It catches violations as early as possible and needs no extra array.
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Root["Root 10"] --> Right["Right subtree inherits lower bound 10"]
+  Right --> Parent["Node 15: its left subtree has bounds 10 and 15"]
+  Parent --> Bad["Descendant 6 violates ancestor bound despite 6 being below 15"]
+```
+
+Every node must satisfy all ancestor constraints, compressed into one open lower/upper interval. Going left tightens only the upper bound; going right tightens only the lower bound. Checking parent-child comparisons alone loses constraints from earlier ancestors.
+
+**Checkpoint:** equal values violate this exercise's strict BST ordering. Infinity sentinels avoid accidentally rejecting valid values at the numeric bounds; recursion depth remains proportional to tree height.
+
 ## Solution
 
 **Approach (bounds propagation):** Checking only `left < node < right` locally is **not enough** — a deep descendant can still violate an ancestor's constraint. Instead, carry an open interval `(min, max)` down the recursion:

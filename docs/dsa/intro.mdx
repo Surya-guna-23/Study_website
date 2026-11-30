@@ -22,6 +22,16 @@ Search by name, or filter by pattern and difficulty:
 
 ## Patterns
 
+```mermaid
+flowchart TD
+	Repeated["Repeated work in a brute-force solution"] --> Lookup["Repeated membership scans: hash lookup"]
+	Repeated --> Interval["Repeated interval work: pointers or sliding window"]
+	Repeated --> Decisions["Ordered yes/no boundary: binary search"]
+	Repeated --> States["Repeated subproblems: dynamic programming"]
+```
+
+Choose a technique from the structure of the work, not just a keyword in the problem. A sorted input can justify eliminating a range; a monotone feasibility test can justify binary search over an answer; overlapping subproblems can justify caching. For every optimization, state what information is retained and why discarded work cannot change the answer.
+
 - **Arrays & Hashing** — Contains Duplicate, Valid Anagram, Two Sum, Group Anagrams, Top K Frequent, Product of Array Except Self, Longest Consecutive Sequence
 - **Two Pointers** — Valid Palindrome, Two Sum II, 3Sum, Container With Most Water, Trapping Rain Water
 - **Sliding Window** — Best Time to Buy/Sell Stock, Longest Substring Without Repeating Characters, Longest Repeating Character Replacement

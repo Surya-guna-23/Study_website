@@ -44,6 +44,18 @@ The distance is the Euclidean distance `sqrt(x² + y²)`. The answer may be retu
 
 Sorting is the simplest and is usually fast enough. The heap wins when `k ≪ n` (or the points stream in), and quickselect is asymptotically best but rarely needed at these constraints.
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Input["k = 2; squared distances 5, 10, 2"] --> Heap["Temporarily retain 5, 10, 2"]
+  Heap --> Evict["Max-heap evicts 10, the farthest"] --> Keep["Retain distances 5 and 2"]
+```
+
+The heap contains the best k candidates in the processed prefix, with the **worst retained candidate** at its root. Overflow removes that candidate, preserving the invariant. Use a max-heap here because smaller distances are better; this is the opposite ordering from retaining the k largest numbers.
+
+**Checkpoint:** squared distances preserve distance ordering within safe numeric bounds. Equal distances can be returned in any order under the problem contract; heap contents are not necessarily globally sorted.
+
 ## Solution
 
 **Approach:** Two useful observations:

@@ -34,6 +34,18 @@ Given the `head` of a linked list, remove the `nᵗʰ` node from the **end** of 
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  List["1 to 2 to 3 to 4 to 5; n = 2"] --> Gap["Fast stays two nodes ahead of slow"]
+  Gap --> End["Fast at 5; slow at 3"] --> Bypass["Set 3.next to 5: remove 4"]
+```
+
+After establishing the gap, moving both pointers together preserves it. When fast reaches the last node, slow is the predecessor of the target. If the initial advance reaches null, the target is the head and must be handled separately in the no-dummy formulation.
+
+**Checkpoint:** remove the only node, remove the head, and remove the tail. The exercise guarantees a valid n; a general API should reject out-of-range values before dereferencing links.
+
 ## Solution
 
 **Approach:** Use two pointers — move `fast` ahead by `n` steps. Then move both `fast` and `slow` together until `fast` reaches the last node. Now `slow` is right before the node to remove.

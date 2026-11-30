@@ -35,6 +35,19 @@ Given a string `s`, return `true` if it is a palindrome, or `false` otherwise.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Raw["A man, a plan, a canal: Panama"] --> Clean["amanaplanacanalpanama"]
+  Clean --> Compare["Compare outer pair, then move inward"]
+  Compare --> Done["All pairs match: true"]
+```
+
+After each successful comparison, the already-checked outer prefix and suffix are mirror images. Only the interval between the pointers remains undecided. Normalization is part of this problem's contract; it would be incorrect for a case-sensitive exact palindrome task.
+
+**Checkpoint:** punctuation-only input becomes an empty string and is a palindrome. The cleaned-string version uses linear extra storage even though the comparison itself uses constant pointer space.
+
 ## Solution
 
 **Approach:** First, filter out non-alphanumeric characters and convert to lowercase. Then use two pointers — one at the start (`i`) and one at the end (`j`) — moving inward and comparing characters.

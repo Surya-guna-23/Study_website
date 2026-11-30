@@ -34,6 +34,18 @@ Given an integer array `nums` and an integer `k`, return the `k` most frequent e
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Input["4, 4, 4, 2, 2, 9"] --> Count["Counts: 4 has 3; 2 has 2; 9 has 1"]
+  Count --> Sort["Sort entries by count descending"] --> Pick["k = 2: return 4 and 2"]
+```
+
+The frequency map separates the number being returned from the count used to rank it. This page sorts the distinct entries: with `u` distinct values, the sharper time bound is expected `O(n + u log u)`. A size-k heap or frequency buckets are alternatives, not what this sorting implementation does.
+
+**Checkpoint:** large numeric values do not rank higher unless they occur more often. The problem's unique-answer guarantee avoids an ambiguous tie at the cutoff; a general API needs an explicit tie rule.
+
 ## Solution
 
 **Approach:** First, build a frequency map. Then sort the entries by frequency in descending order and pick the first `k` elements.

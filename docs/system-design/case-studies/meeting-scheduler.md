@@ -8,6 +8,83 @@ description: Reserve room intervals atomically and separate room ownership, invi
 The core operation is claiming a room interval; finding a free room and sending invitations are separate steps.
 **Model provenance:** the diagram, interval protocol, and Java excerpt are original pedagogical models, not exact repository UML.
 
+## BEGINNER START HERE
+
+**First reading:** [Problem and source boundary](#problem-and-source-boundary). **Full script:** [Exactly how to present this](#exactly-how-to-present-this).
+
+| Stage | Read | Learn / checkpoint |
+|---|---|---|
+| 1. Problem | [Problem and source boundary](#problem-and-source-boundary) | Separate room claim, attendee response and notification |
+| 2. Requirements | [Requirements, assumptions, and invariants](#requirements-assumptions-and-invariants) | Define time, capacity and conflict policy |
+| 3. Objects | [Objects and drawing order](#objects-and-drawing-order) | Identify the calendar's atomic boundary |
+| 4. Diagram | [Minimal class diagram](#minimal-class-diagram) | Draw scheduler, calendar, meeting and notifier |
+| 5. Whiteboard | [Objects and drawing order](#objects-and-drawing-order) | Narrate touching versus overlapping intervals |
+| 6. Presentation | [Exactly how to present this](#exactly-how-to-present-this) | Give the full scheduling script |
+| 7. Runtime | [Worked runtime and failure](#worked-runtime-and-failure) | Trace conflict and post-commit mail failure |
+| 8. Java | [Original Java critical method](#original-java-critical-method) | Explain overlap, capacity and replay checks |
+| 9. Decisions | [Pattern decision and tradeoffs](#pattern-decision-and-tradeoffs) | Defend a simple calendar before optimization |
+| 10. Practice | [Answered follow-ups and test oracles](#answered-follow-ups-and-test-oracles) | Handle cancellation, reschedule and local time |
+
+Stages 1–8 are **MUST LEARN FIRST**. Recurring series, hard participant conflicts and cross-calendar transactions are **LEARN AFTER THE BASICS**.
+
+## Problem and source boundary
+
+Finding an empty room is a query; reserving it is an atomic change. An attendee declining is a response; it is not a cancellation of the organizer's room booking. Sending an invitation is delivery of information; it is not the booking's commit point.
+
+No Meeting Scheduler PDF was supplied. The narrow pinned review below covered scheduling orchestration and a map-based Calendar, not the underlying interval comparison classes. UTC normalization, no-overlap atomicity and reliable notification delivery here are original improvements, not verified source guarantees.
+
+**[SAY THIS]** “I will design one non-recurring meeting, with room availability enforced and participant conflicts treated as warnings. If participants must also be exclusively reserved, that widens the transaction.”
+
+## Objects and drawing order
+
+The existing four-box diagram is the **[RECOMMENDED] FIRST DIAGRAM**. Add participant calendars only after deciding whether conflicts are warnings or hard constraints.
+
+| Step | DRAW / WRITE INSIDE | SAY THIS | WHY / CHECKPOINT / NEXT |
+|---|---|---|---|
+| 1 | Meeting: ID, start/end, organizer, responses | “The meeting is the shared event; each attendee has an independent response.” | Event versus response visible; add room |
+| 2 | RoomCalendar: capacity, activeMeetings, book/release | “The room calendar owns its no-overlap invariant.” | Atomic resource owner; add coordinator |
+| 3 | Scheduler: schedule, cancel | “The scheduler finds candidates, validates permissions and asks a calendar to claim one.” | Search versus reservation; add notifier |
+| 4 | NotificationPort: invite/cancel with event IDs | “Delivery is retried independently after the meeting is committed.” | Side effects isolated; add timeline |
+| 5 | [10,11) and [11,12), plus crossing interval | “Strict overlap comparisons allow adjacency under the declared policy.” | Predicate visible; trace failure |
+
+## Exactly how to present this
+
+| Stage | DO / DRAW | EXACTLY WHAT I SHOULD SAY | WHY / NEXT |
+|---|---|---|---|
+| Open | Organizer → time → room → invitations | “I support scheduling, responses and cancellation for a non-recurring meeting.” | Scope; clarify |
+| Clarify | UTC interval, display zone, headcount | “I count distinct physical attendees including the organizer once. Participant clashes are warnings in this version.” | Define conflict boundary; model |
+| Identify | Scheduler, RoomCalendar, Meeting | “The calendar owns availability changes; scheduler orchestrates but cannot promise a room from search alone.” | Owner before pattern; success |
+| Trace | candidate → book → commit → notify | “I recheck overlap and insert atomically, then send invitations after persistence.” | Prevent race and premature mail; failure |
+| Failure | Two organizers choose one room | “Only one booking commits. The loser can try another candidate without sending an invitation for the rejected room.” | Explain contention; delivery |
+| Delivery | Mail failure after booking | “The booking remains active with pending delivery. A mail retry must not create a second meeting.” | Separate state from notification; code |
+| Code | Strict interval comparisons and sameRequest | “Adjacent endpoints are allowed. Same-ID retries return the recorded result only when the entire scheduling payload matches.” | Precise semantics; defend |
+| Close | New interval and old interval in one transaction | “A failed reschedule preserves the old room. Recurrence is deferred because local-zone rules and exceptions need their own model.” | Preserve resource ownership; questions |
+
+## Worked runtime and failure
+
+```mermaid
+sequenceDiagram
+  actor OrganizerA
+  actor OrganizerB
+  participant Scheduler
+  participant RoomCalendar
+  participant Notifications
+  OrganizerA->>Scheduler: schedule 10:00 to 11:00
+  Scheduler->>RoomCalendar: atomic check and book M1
+  RoomCalendar-->>Scheduler: committed M1
+  Scheduler->>Notifications: invite for M1 after commit
+  Notifications-->>Scheduler: delivery failed, retry pending
+  OrganizerB->>Scheduler: schedule same interval
+  Scheduler->>RoomCalendar: recheck availability
+  RoomCalendar-->>OrganizerB: conflict, no invitation
+  OrganizerA->>Scheduler: attendee declines
+  Scheduler->>Scheduler: update response, retain room claim
+```
+
+For an existing [10:00,11:00) meeting, [11:00,12:00) is allowed, [10:30,11:30) conflicts, and [09:00,12:00) conflicts by containment. If the organizer is already among four distinct physical attendees, capacity required is four, not five. A declared cleaning buffer would change the effective blocked interval and its tests.
+
+**[MUST UNDERSTAND]** response, booking status and notification status differ. **[SHOULD BE ABLE TO CODE]** validated atomic check-and-insert. **[OPTIONAL]** interval indexes, series expansion and multi-calendar conflict enforcement.
+
 ## Exact study order
 
 1. **0–5 minutes:** narrate organizer → time → participants → room → invitations.
@@ -86,6 +163,24 @@ Only one atomic booking succeeds. The other retries a different candidate or rep
 If email fails after commit, keep the room booking and retry notification; show pending delivery rather than claiming the meeting failed.
 Cancellation commits a status change and release once, then notifies all invitees, including those still pending or declined.
 
+## Visual invariant: availability is not a booking
+
+![Time-axis comparison of adjacent and overlapping bookings for one room, with included starts and excluded ends.](/img/concepts/half-open-bookings.svg)
+
+The picture concerns one room and compares alternative requests against the same existing booking. A room can be reused at the exact previous end time under the half-open contract. If setup time is required, include that time in the reserved interval. The picture establishes the predicate; only an atomic check-and-insert establishes the booking under concurrency.
+
+```mermaid
+flowchart LR
+  Search["Two callers see the same free room interval"] --> First["Caller A atomically checks and books"]
+  First --> Second["Caller B rechecks at commit"]
+  Second --> Reject["Overlap now exists: B is rejected"]
+  First --> Notify["Deliver invitations after committed booking"]
+```
+
+The authoritative overlap decision and insertion must share one protected boundary for the room. Invitations are downstream effects: notification failure does not mean the room was never booked. Half-open intervals permit a new meeting to start exactly when the previous one ends.
+
+**Checkpoint:** concurrent overlapping requests produce at most one successful booking. A repeated request should reuse its booking identity rather than allocate a second room reservation or resend uncontrolled duplicate invitations.
+
 ## Original Java critical method
 
 Excerpt inside one `RoomCalendar`; meeting IDs and intervals are immutable, and every calendar mutation uses this monitor.
@@ -150,3 +245,18 @@ A database version requires transactional interval exclusion or serialized room 
 - Reviewed [MeetingScheduler](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/meetingscheduler/MeetingScheduler.java) and [Calendar](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/meetingscheduler/Calendar.java) locally at the pinned commit.
 - Observed: the scheduler finds a room, creates a meeting, updates calendars, sends notifications, and simulates accepted responses; Calendar stores meetings in a map keyed by TimeInterval.
 - MeetingRoom and TimeInterval implementations were not reviewed here, so their overlap/equality semantics are not verified. Atomicity, time-zone handling, and outbox delivery above are original extensions; Java was not executed.
+
+## Answered follow-ups and test oracles
+
+1. **Why half-open intervals?** They allow back-to-back bookings with a precise overlap predicate. If setup time is required, reserve an explicit buffer instead of quietly changing comparisons.
+2. **Why retain a presentation zone with instants?** The instant orders events globally, while the zone records the intended local presentation and is essential for later recurrence semantics.
+3. **What if a local time occurs twice or not at all?** Validate against the zone rules. Require a disambiguating offset/choice for repeated times and reject or explicitly resolve nonexistent times; do not silently guess.
+4. **How do hard attendee conflicts change the design?** Room plus participant calendars become a wider atomic claim. Acquire shared resources in stable order or use a transaction that validates all constraints together.
+5. **How do you reschedule safely?** Validate and claim the new slot while preserving the old booking until the change commits. Within the same room, exclude the meeting's own old interval when checking the proposed replacement.
+6. **Can any attendee cancel the room?** No. Check organizer/delegate authorization. A decline changes only that attendee's response unless an explicit product rule says otherwise.
+7. **Who receives cancellation?** All original invitees, not only those who accepted. Pending or declined calendars and notifications still need the canceled status.
+8. **Why not repeat a UTC interval every week?** A recurring 9 AM local meeting can change UTC offset across daylight-saving transitions. Store a series rule in its local zone with exceptions.
+
+**Test oracles:** adjacency succeeds, containment conflicts, organizer is counted once, simultaneous claims cannot overlap, identical retries do not reinvite as a new meeting, mail failure preserves the booking, failed reschedule retains the original slot, and decline does not release the room.
+
+**Final rehearsal:** draw the two timelines, separate the three statuses, trace one race and one mail failure, then discuss recurrence only as an explicit extension.

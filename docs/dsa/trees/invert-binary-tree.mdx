@@ -33,6 +33,19 @@ Given the `root` of a binary tree, **invert** the tree (mirror it left-to-right)
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Root["Root 4: children 2 and 7"] --> Swap["Swap child links: left 7, right 2"]
+  Swap --> Left["Recursively mirror subtree rooted at 7"]
+  Swap --> Right["Recursively mirror subtree rooted at 2"]
+```
+
+Mirroring a subtree consists of swapping its two child subtrees and mirroring each one. Node values do not change; only links do. Null is already mirrored, which supplies the base case and handles uneven tree shapes naturally.
+
+**Checkpoint:** inverting twice restores the original structure. This implementation mutates the tree; an immutable API would need newly allocated nodes and a different space contract.
+
 ## Solution
 
 **Approach:** At every node, swap its left and right children, then recurse into both subtrees. The base case is `null`, where there is nothing to swap.

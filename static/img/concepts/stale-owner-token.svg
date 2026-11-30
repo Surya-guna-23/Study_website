@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="380" viewBox="0 0 840 380" role="img" aria-labelledby="title desc">
+  <title id="title">Resource identity alone cannot authorize release</title>
+  <desc id="desc">Resource R is held by token A, then released or expired according to policy. A new owner gets token B. A delayed command carrying token A must not release R because the stored token is B. The comparison and mutation must be atomic.</desc>
+  <rect width="840" height="380" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">The resource is the same; its owner is not</text>
+    <text x="28" y="65" font-size="16">A seat or spot can be reused. Old commands must not act on a new owner's claim.</text>
+    <g font-size="16" font-weight="700"><text x="28" y="112">1. First claim</text><text x="238" y="112">2. Claim A ends</text><text x="448" y="112">3. New claim</text><text x="658" y="112">4. Late release A</text></g>
+    <g stroke="#687881"><rect x="28" y="132" width="170" height="102" fill="#edf1f5"/><rect x="238" y="132" width="170" height="102" fill="#fff"/><rect x="448" y="132" width="170" height="102" fill="#d9efe7"/><rect x="658" y="132" width="154" height="102" fill="#d9efe7"/></g>
+    <g font-size="18"><text x="45" y="163">Resource R</text><text x="255" y="163">Resource R</text><text x="465" y="163">Resource R</text><text x="675" y="163">Resource R</text></g>
+    <g font-size="20" font-weight="700"><text x="45" y="207">Owner: A</text><text x="255" y="207">Owner: none</text><text x="465" y="207">Owner: B</text><text x="675" y="207">Owner: B</text></g>
+    <text x="658" y="263" font-size="16" font-weight="700" fill="#a33c28">REJECT old token A</text>
+    <text x="28" y="302" font-size="18">Command: release(resource R, token A). Stored owner: B. A does not match B.</text>
+    <text x="28" y="341" font-size="17" font-weight="700" fill="#176b57">Compare the owner and release atomically; a separate check can race with reassignment.</text>
+  </g>
+</svg>

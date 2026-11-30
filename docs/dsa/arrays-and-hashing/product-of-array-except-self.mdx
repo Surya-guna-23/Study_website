@@ -35,6 +35,20 @@ You must write an algorithm that runs in $O(n)$ time and **without using the div
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Input["Input: 2, 3, 4"] --> Left["Exclusive prefixes: 1, 2, 6"]
+  Input --> Right["Exclusive suffixes: 12, 4, 1"]
+  Left --> Multiply["Multiply by position: 12, 8, 6"]
+  Right --> Multiply
+```
+
+At index `i`, every other element lies either strictly left or strictly right. Multiplying those two disjoint products excludes the current element exactly once. Update the running suffix **after** using it, or the current value leaks into its own answer.
+
+**Checkpoint:** `[2, 0, 4]` produces `[0, 8, 0]`; two zeros produce all zeros. The empty-side product is 1, not 0, and division is not needed.
+
 ## Solution
 
 **Approach:** Build the answer in two passes without division:

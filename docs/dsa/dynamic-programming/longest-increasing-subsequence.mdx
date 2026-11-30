@@ -67,10 +67,27 @@ The LIS can end anywhere, so the answer is `max(dp)` — **not** `dp[n-1]`. This
 Maintain a `tails` array where `tails[k]` is the **smallest possible tail value** of an increasing subsequence of length `k+1`. For each number, binary search for the first tail `>=` it and overwrite it; if none exists, append. The length of `tails` is the LIS length.
 
 :::warning
-`tails` is **not** a valid LIS itself — only its *length* is meaningful.
+`tails` is **not guaranteed** to be an actual subsequence. Its length gives the LIS length, while each value summarizes the minimum attainable tail for that length. Recovering a path needs predecessor information.
 :::
 
 ---
+
+## Reasoning Map
+
+![For input 3,5,2, the best length-one witness is 2, while the length-two witness remains 3,5; tails 2,5 combines summaries from different witnesses.](/img/concepts/lis-tail-witnesses.svg)
+
+The two rows answer two independent questions. Replacing the length-one tail with 2 does not rewrite the earlier length-two witness `[3, 5]`. If 6 arrives next, that existing witness can extend to `[3, 5, 6]`. A single array of minimum tails is enough to compute the length, but not enough to recover which earlier indices belong together.
+
+```mermaid
+flowchart LR
+  Start["Read 3, 5: tails = 3, 5"] --> Replace["Read 2: tails = 2, 5"]
+  Replace --> Meaning["2 is a better length-1 tail; existing length-2 witness still exists"]
+  Meaning --> Grow["Read 6: tails length becomes 3"]
+```
+
+The quadratic DP stores the best increasing subsequence **ending at each index**. The faster method instead stores the smallest possible tail for each attainable length. Replacing a tail preserves the existence of that length while making future extension easier; the tails array itself need not be a subsequence of the input.
+
+**Checkpoint:** use the first tail greater than or equal to the new value for a strictly increasing sequence. `[2, 2, 2]` has length 1. Recovering an actual subsequence requires predecessor links, not returning the tails array.
 
 ## Solution
 

@@ -63,6 +63,19 @@ var levelOrderDFS = function(root) {
 
 A queue processes nodes in exactly the order we want. Capturing the queue size at the start of each round is what separates one level from the next.
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Queue["Queue starts round with nodes 2 and 3"] --> Snapshot["Save level size = 2"]
+  Snapshot --> Process["Process exactly 2 nodes; append their children"]
+  Process --> Next["New queue contains only the next level"]
+```
+
+At the start of a round, the queue frontier is exactly one level. Saving its size before enqueuing children prevents newly added nodes from being mixed into the current result. The queue's peak size follows the tree's width, while DFS stack space follows its height.
+
+**Checkpoint:** an empty root returns an empty list of levels. A JavaScript queue using repeated array `shift()` may incur linear movement per dequeue; a moving head index avoids that implementation cost.
+
 ## Solution
 
 **Approach (BFS):** Process the tree one level at a time with a queue. Before each round, record the queue's current size — that is exactly how many nodes belong to this level. Pop that many nodes, collect their values, and push their children for the next round.

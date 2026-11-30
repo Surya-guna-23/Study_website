@@ -90,6 +90,8 @@ The original PDF-derived responsibility lists are conceptual, **not an exact UML
 
 ## Table of contents
 
+- [Choose one consistent interview model](#choose-one-consistent-interview-model)
+- [Failure drills and exact test oracles](#failure-drills-and-exact-test-oracles)
 - [Source audit — verified implementation versus interview model](#source-audit)
 - [BEGINNER START HERE — YOUR LEARNING ROADMAP](#beginner-start-here--your-learning-roadmap)
 - [1. Source and coverage inventory](#1-source-and-coverage-inventory)
@@ -114,6 +116,95 @@ The original PDF-derived responsibility lists are conceptual, **not an exact UML
 - [FINAL PRACTICE MODE](#final-practice-mode)
 - [14. Final revision sheet](#14-final-revision-sheet)
 - [15. Practice checklist and coverage report](#15-practice-checklist-and-coverage-report)
+
+---
+
+## Choose one consistent interview model
+
+**Revision added 2026-11-30.** The full supplied playbook remains below. This section helps reconcile its intentionally different teaching views; it does not change the historical source audit or claim new upstream execution.
+
+Start with the [recommended first diagram](#recommended-interview-design--draw-this-first), then choose **one** concurrency contract when explaining implementation:
+
+| Concern | Recommended beginner contract | Alternative, only when justified |
+|---|---|---|
+| Inventory ownership | One manager exclusively owns each spot collection | Per-spot atomic reservation, with explicit ownership and a retry policy |
+| Allocation | Manager checks/selects/reserves under one local boundary | Strategy proposes a candidate, then a separate atomic claim can fail and must be retried |
+| Ticket result | Allocation returns both level and spot identity; ticket adds vehicle, entry time and unique ID | Durable reservation record and ticket issuance recovery |
+| Pricing | Fixed rule first, or an explicitly versioned hourly rule | Multiple pricing strategies only when policies vary |
+| Exit | Validate active ticket and matching occupancy, pay once, release matching claim and complete | Durable pending-payment, paid-pending-release and recovery states |
+| Deployment | One JVM with shared managers | Database conditional updates or transactions across instances |
+
+**Do not mix guarantees:** selecting a free spot outside a lock and then calling an unguarded setter is not made atomic by calling the selector a Strategy. Likewise, a manager lock does not protect direct mutations through another manager or an exposed mutable spot.
+
+**[SAY THIS]** “For this implementation I choose manager-owned inventory. The selection strategy only chooses among candidates; the manager performs selection and reservation under one boundary. If we move to per-spot atomic claims, I will change the retry contract explicitly instead of mixing the two approaches.”
+
+### Four decisions to write before coding
+
+1. **What identifies ownership?** A ticket/reservation ID, not only a spot number. Releasing T1 must not free a later claim T2 on the same spot.
+2. **Where is the commit?** In the teaching version, successful reservation precedes ticket creation. A persistent implementation must either store both atomically or recover an interrupted ticket issuance without leaking capacity.
+3. **Which time and price apply?** State an injected clock, currency, tariff version, billing unit and rounding boundary. “Hourly pricing” alone is not a complete contract.
+4. **What proves departure?** The simple model treats successful paid exit as release. With real gate/sensor integration, payment approval and physical departure are separate events; do not advertise a physically occupied spot as free merely because the payment succeeded.
+
+For example, under a deliberately chosen started-hour tariff of 100 minor units with a minimum one-hour charge: a duration of exactly 60 minutes costs 100, while 60 minutes plus one second costs 200. This is an optional tariff example, not the source's fixed `100` rule. Validate time order and keep a paid quote stable across retries.
+
+### A five-minute complete rehearsal
+
+| Time | DRAW / SAY | Checkpoint |
+|---|---|---|
+| 0:00–0:45 | “I support entry, compatible allocation, ticketing, pricing and paid exit. I will confirm categories, levels and failure policy.” | Requirements before patterns |
+| 0:45–1:45 | Draw vehicle, spot, ticket and manager. “Manager owns the atomic claim; the ticket identifies the exact occupancy.” | Ownership and identity visible |
+| 1:45–2:30 | Add level/lot and gates. “Entry and exit coordinate; they do not independently mutate inventory.” | Full call path visible |
+| 2:30–3:15 | Add optional lookup/pricing policies. “These rules vary independently; they cannot override reservation correctness.” | Each interface justified |
+| 3:15–4:15 | Trace last-spot competition and declined payment. “Only one reservation commits. Decline keeps the spot held. Timeout is unknown, not a fresh charge opportunity.” | Success and failure covered |
+| 4:15–5:00 | “A stale ticket cannot release new occupancy. I will test retries, fee boundaries and multi-gate contention; distributed coordination is a separate extension.” | Concrete tests and honest limits |
+
+## Failure drills and exact test oracles
+
+### Visual invariant: a spot has one current owner
+
+![A parking resource is reassigned from token A to token B; a stale release for A cannot clear occupancy owned by B.](/img/concepts/stale-owner-token.svg)
+
+For parking, A ends through the agreed exit/departure protocol, not merely because a timer elapsed. R is the spot identity, while A and B identify different occupancies. Checking only the spot number would let a delayed old exit release the new vehicle's spot. Ownership comparison and release belong in the same protected operation.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Free
+  Free --> Occupied: atomic reservation creates owner token
+  Occupied --> ExitPending: freeze exit quote and payment identity
+  ExitPending --> ExitPending: decline or unresolved payment keeps ownership
+  ExitPending --> PaidAwaitingDeparture: payment confirmed
+  PaidAwaitingDeparture --> Free: departure confirmed and matching owner released
+```
+
+This is a proposed lifecycle, not the source's boolean-only spot implementation. Payment confirmation and physical departure are different facts. Every release must match the current owner token; a duplicate or stale ticket cannot free a spot reassigned to another vehicle. In a simplified interview model that releases immediately after payment, state that departure is assumed rather than silently equating it with payment.
+
+**Checkpoint:** replay an old exit after a new vehicle reserves the spot. The new owner's reservation must remain unchanged, even if the old payment was genuinely successful.
+
+Use these after the [beginner runtime walkthrough](#beginner-runtime-walkthrough). They are proposed tests, not tests executed against the upstream Java.
+
+| Drill | Expected state and observable behavior | What a weak answer misses |
+|---|---|---|
+| Two gates compete for the last compatible spot | One allocation and one active ticket succeed; the other reports no capacity or retries another candidate | Checking `isFree` separately from claiming |
+| Ticket creation fails after reservation | Atomic persistence rolls back, or a recoverable reservation can finish/cancel safely | A permanently occupied spot with no usable ticket |
+| Same entry request repeats | Same request and payload returns the same allocation/ticket | Repeated network requests creating two occupancies |
+| Payment is definitively declined | Ticket remains active, matching spot remains held, no successful-exit receipt | Releasing in a `finally` block |
+| Provider charged but response is lost | Existing payment identity becomes pending/unknown until reconciled | Retrying with a new charge identity |
+| Payment succeeds, then local release fails | Record paid-pending-release and retry matching release without recharging | Treating every exit retry as a new payment |
+| T1 completed, spot reused by T2, delayed T1 release arrives | T2 remains occupied because ownership does not match | Releasing by spot number alone |
+| Exit repeats after completion | Return recorded completion without charging or freeing again | No terminal ticket state |
+| A gate opens but departure is not confirmed in a sensor-aware extension | Occupancy remains until departure or operator reconciliation | Equating successful payment with physical vacancy |
+| Clock or tariff changes during retry | Use the accepted quote/version and reject invalid time input | Different amounts for the same payment attempt |
+
+**Answered follow-ups:**
+
+1. **Should I start with all recovery states?** No. Present the baseline flow first, then introduce a state only when a failure drill requires you to distinguish two outcomes.
+2. **Is a lock around payment safest?** It blocks unrelated inventory work during external latency and still cannot make the external charge transactional. Preserve a durable operation state and call payment outside the inventory boundary.
+3. **Does a fair lock guarantee fair parking allocation?** It concerns thread acquisition ordering, not business fairness across gates, vehicle categories or candidate selection. State what fairness you actually need.
+4. **Can the strategy release a spot?** No. Policy chooses; the owner validates and mutates. Mixing those responsibilities makes both testing and authorization harder.
+5. **Why not make ParkingLot a Singleton?** Having one configured lot instance does not require a global singleton and does not coordinate multiple application processes. Inject the owning instance.
+6. **Which Java should I code first?** The chosen atomic reservation operation, then ownership-aware release. Explain their contract before adding ticket repositories or every policy subclass.
+
+For future topics, use the [reusable playbook authoring prompt](../playbook-method.md). It preserves the learning sequence while requiring problem-specific evidence, examples and tests.
 
 ---
 

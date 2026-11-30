@@ -38,6 +38,19 @@ Return the **minimum** integer `k` such that she can eat all the bananas within 
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Slow["Piles 3, 6, 7, 11; speed 3"] --> Hours["Hours 1 + 2 + 3 + 4 = 10: too slow"]
+  Hours --> Faster["Speed 4: hours 1 + 2 + 2 + 3 = 8"]
+  Faster --> Bound["Feasible at h = 8: search for smaller feasible speed"]
+```
+
+Increasing speed cannot increase required hours, so feasibility changes only from false to true. Search for the first true value, not merely any true value. Round each pile separately because an unfinished hour on one pile cannot be shared with another pile.
+
+**Checkpoint:** `ceil(sum(piles) / speed)` is generally wrong. At the problem's minimum allowed hours, the answer reaches the largest pile size.
+
 ## Solution
 
 **Approach — Binary Search on Answer:**

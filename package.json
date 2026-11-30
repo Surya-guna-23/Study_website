@@ -7,6 +7,10 @@
     "start": "docusaurus start",
     "build": "docusaurus build",
     "test:system-design": "playwright test",
+    "test:lld-notes:offline": "node tests/lld-notes.offline.cjs",
+    "test:polyfills": "node --test tests/polyfills.test.cjs",
+    "test:examples": "node --test tests/polyfills.test.cjs tests/dsa-examples.test.cjs",
+    "test:study-site:offline": "node tests/lld-notes.offline.cjs --all-pages",
     "swizzle": "docusaurus swizzle",
     "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",
@@ -22,9 +26,11 @@
     "clsx": "^2.0.0",
     "docusaurus-lunr-search": "^3.6.0",
     "docusaurus-plugin-image-zoom": "^3.0.1",
+    "lucide-react": "^1.84.0",
     "prism-react-renderer": "^2.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-zoom-pan-pinch": "^4.4.0"
   },
   "devDependencies": {
     "@docusaurus/module-type-aliases": "3.9.2",

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="390" viewBox="0 0 800 390" role="img" aria-labelledby="title desc">
+  <title id="title">Share glyph representation, not occurrence position</title>
+  <desc id="desc">Three letter A occurrences have separate row and column values, but all refer to one immutable glyph configuration containing letter A, font Sans and size 16. Moving one occurrence changes its own position only.</desc>
+  <defs><marker id="reference" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#176b57"/></marker></defs>
+  <rect width="800" height="390" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">Three placements, one shared glyph configuration</text>
+    <text x="28" y="66" font-size="16">Occurrences below are enlarged for illustration; each refers to the same font/size key.</text>
+    <text x="28" y="105" font-size="18" font-weight="700">Per-occurrence state</text><text x="475" y="105" font-size="18" font-weight="700">Shared immutable state</text>
+    <g fill="#edf1f5" stroke="#687881"><rect x="28" y="126" width="275" height="46"/><rect x="28" y="191" width="275" height="46"/><rect x="28" y="256" width="275" height="46"/></g>
+    <g font-size="29" font-weight="700"><text x="42" y="158">A</text><text x="42" y="223">A</text><text x="42" y="288">A</text></g>
+    <g font-size="17"><text x="95" y="155">row 1, column 2</text><text x="95" y="220">row 8, column 4</text><text x="95" y="285">row 9, column 1</text></g>
+    <rect x="475" y="126" width="295" height="176" fill="#d9efe7" stroke="#176b57"/>
+    <g font-size="19"><text x="495" y="160">letter: A</text><text x="495" y="197">font: Sans</text><text x="495" y="234">size: 16</text><text x="495" y="278" font-weight="700">No row or column here</text></g>
+    <g stroke="#176b57" stroke-width="2" fill="none" marker-end="url(#reference)"><path d="M303 149L471 179"/><path d="M303 214H471"/><path d="M303 279L471 249"/></g>
+    <text x="28" y="343" font-size="17" font-weight="700">Move the second A: change only its row/column, not the shared glyph.</text>
+    <text x="28" y="375" font-size="16">A different font or size needs a different shared configuration, even for the same letter.</text>
+  </g>
+</svg>

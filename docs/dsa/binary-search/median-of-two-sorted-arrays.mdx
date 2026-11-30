@@ -36,6 +36,24 @@ The overall run time complexity should be $O(\log(\min(m, n)))$.
 
 ---
 
+## Reasoning Map
+
+![Invalid and valid cuts for arrays 1,4,7 and 2,3,5,6: keeping four elements on the left requires moving the cut in A right and the cut in B left.](/img/concepts/median-partitions.svg)
+
+In this seven-element example, the first cut puts 5 on the left of 4 even though the combined left count is correct. Increasing A's contribution from one to two forces B's contribution from three to two. Now both cross-boundary comparisons pass and the largest left value, 4, is the median. The arrays themselves never move or merge.
+
+```mermaid
+flowchart LR
+  A["A: 1 | 3"] --> Boundary["Left max 2; right min 3"]
+  B["B: 2 | 4"] --> Boundary
+  Boundary --> Valid["2 is at most 3: partition valid"]
+  Valid --> Median["Even total: median = 2.5"]
+```
+
+Each array is already sorted internally, so only the two cross-boundary comparisons can invalidate a partition. Fixing the combined left size means selecting A's cut determines B's cut. If A's left boundary exceeds B's right boundary, A contributes too many elements to the left and its cut must move left.
+
+**Checkpoint:** use negative/positive infinity for missing boundaries at a cut, not zero. With an odd total, the left side has one extra element and its maximum is the median; at least one input array must be nonempty.
+
 ## Solution
 
 **Approach — Binary Search on the Smaller Array:**

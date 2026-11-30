@@ -37,6 +37,18 @@ You must write an algorithm with $O(\log n)$ runtime complexity.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Range["Sorted: 1, 3, 5, 7, 9; target 7"] --> Mid["Middle value 5 is too small"]
+  Mid --> Discard["Discard 1, 3, 5"] --> Right["Search remaining 7, 9"]
+```
+
+If the target exists, it stays inside the active inclusive interval. Sorted order proves everything at or before a too-small midpoint is also too small. Excluding the midpoint with `mid + 1` or `mid - 1` makes progress; an empty interval is the not-found base case.
+
+**Checkpoint:** test one element with both a hit and a miss. This page's recursive implementation uses logarithmic stack space; an iterative version can use constant extra space.
+
 ## Solution
 
 **Approach — Recursive Binary Search:**

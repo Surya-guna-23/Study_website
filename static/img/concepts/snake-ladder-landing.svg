@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420" role="img" aria-labelledby="title desc">
+  <title id="title">Landing square and final position are different</title>
+  <desc id="desc">Excerpt of squares 1 through 20 on a serpentine board. From off-board position 0, roll 4 lands on square 4, then a ladder goes to 18. Apply one jump only. Separately, 98 plus a legal roll of 3 stays at 98 and consumes a turn under exact-finish-at-100 rules.</desc>
+  <defs><marker id="jump" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#176b57"/></marker></defs>
+  <rect width="800" height="420" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">First land, then apply one jump</text>
+    <text x="28" y="65" font-size="16">Board excerpt only: squares 1-20. The full game's finish remains 100.</text>
+    <rect x="40" y="102" width="250" height="200" fill="#edf1f5" stroke="#687881"/>
+    <rect x="140" y="102" width="50" height="50" fill="#b8e7d5"/><rect x="190" y="252" width="50" height="50" fill="#b8e7d5"/>
+    <path d="M90 102V302M140 102V302M190 102V302M240 102V302M40 152H290M40 202H290M40 252H290" stroke="#687881"/>
+    <circle cx="231" cy="270" r="4" fill="#176b57"/>
+    <path d="M231 270V145H165" fill="none" stroke="#176b57" stroke-width="3" marker-end="url(#jump)"/>
+    <g font-size="19" text-anchor="middle" dominant-baseline="middle" font-weight="700">
+      <text x="65" y="127">20</text><text x="115" y="127">19</text><text x="165" y="127">18</text><text x="215" y="127">17</text><text x="265" y="127">16</text>
+      <text x="65" y="177">11</text><text x="115" y="177">12</text><text x="165" y="177">13</text><text x="215" y="177">14</text><text x="265" y="177">15</text>
+      <text x="65" y="227">10</text><text x="115" y="227">9</text><text x="165" y="227">8</text><text x="215" y="227">7</text><text x="265" y="227">6</text>
+      <text x="65" y="277">1</text><text x="115" y="277">2</text><text x="165" y="277">3</text><text x="215" y="277">4</text><text x="265" y="277">5</text>
+    </g>
+    <text x="342" y="124" font-size="19" font-weight="700">0 + roll 4 = landing square 4</text>
+    <text x="342" y="158" font-size="18">jump[4] = 18</text>
+    <text x="342" y="191" font-size="17" fill="#176b57">Commit position 18; rotate the turn.</text>
+    <text x="342" y="225" font-size="16">Do not follow another jump from 18 this turn.</text>
+    <text x="342" y="273" font-size="18" font-weight="700">Exact-finish contrast</text>
+    <text x="342" y="304" font-size="17">98 + roll 3: stay at 98, consume the turn.</text>
+    <text x="342" y="334" font-size="17">Roll 0: reject; preserve position AND turn.</text>
+    <text x="40" y="332" font-size="15">Start 0 is off-board.</text>
+    <text x="28" y="391" font-size="17" font-weight="700">Grid layout is presentation; destination arithmetic uses square numbers.</text>
+  </g>
+</svg>

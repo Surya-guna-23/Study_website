@@ -42,6 +42,19 @@ Given the `root` of a binary tree, return its **maximum depth** — the number o
 
 Both are optimal in time; pick recursion for brevity, BFS if you must avoid deep call stacks (a skewed tree of 10⁴ nodes can overflow the stack).
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Empty["Empty subtree returns 0"] --> Leaf["Leaf returns 1 + max of 0 and 0 = 1"]
+  Leaf --> Parent["Parent combines left depth 1 and right depth 2"]
+  Parent --> Depth["Parent depth = 1 + 2 = 3"]
+```
+
+Each recursive result means the maximum number of nodes on a downward path starting at that subtree's root. The parent chooses the deeper child and counts itself once. Summing both child depths would count two different paths rather than one root-to-leaf path.
+
+**Checkpoint:** an empty tree has depth 0; one node has depth 1. A chain of n nodes has both depth n and recursion depth n, so logarithmic stack space requires a balanced tree.
+
 ## Solution
 
 **Approach:** The depth of a tree is `1 + max(depth of left, depth of right)`. An empty tree has depth `0`. This recurrence translates directly into a three-line recursion.

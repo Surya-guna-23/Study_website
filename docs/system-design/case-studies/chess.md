@@ -8,6 +8,90 @@ description: Separate geometric piece movement from legal game moves and king-sa
 A piece's movement shape is only one part of a legal move; a move must also respect turn, occupancy, and king safety.
 **Model provenance:** the diagram and excerpt are original pedagogical models, not exact repository UML. They deliberately do not reproduce the reviewed source's king-capture win rule.
 
+## BEGINNER START HERE
+
+**Start with:** [Problem and source boundary](#problem-and-source-boundary). **Full script:** [Exactly how to present this](#exactly-how-to-present-this).
+
+| Stage | Read | Learn / checkpoint |
+|---|---|---|
+| 1. Problem | [Problem and source boundary](#problem-and-source-boundary) | Explain geometric versus legal movement |
+| 2. Requirements | [Requirements, assumptions, and invariants](#requirements-assumptions-and-invariants) | State the restricted rule set |
+| 3. Objects | [Objects and drawing order](#objects-and-drawing-order) | Separate piece rules from game legality |
+| 4. Diagram | [Minimal class diagram](#minimal-class-diagram) | Draw four boxes with clear ownership |
+| 5. Whiteboard | [Objects and drawing order](#objects-and-drawing-order) | Draw candidate and live board separately |
+| 6. Speaking | [Exactly how to present this](#exactly-how-to-present-this) | Present one legal and one rejected move |
+| 7. Runtime | [Worked runtime and failure](#worked-runtime-and-failure) | Trace the pinned-rook example |
+| 8. Java | [Original Java critical method](#original-java-critical-method) | Explain the commit point |
+| 9. Patterns | [Pattern decision and tradeoffs](#pattern-decision-and-tradeoffs) | Choose composition or inheritance deliberately |
+| 10. Rehearsal | [Answered follow-ups and test oracles](#answered-follow-ups-and-test-oracles) | Defend attack detection and rollback |
+
+Stages 1–8 are **MUST LEARN FIRST**. Special moves, repetition rules and search optimization are **LEARN AFTER THE BASICS**. For an actual playable chess application, use a proven rules library rather than treating this excerpt as a complete engine.
+
+## Problem and source boundary
+
+A rook may geometrically move sideways while still being forbidden to do so because it exposes its own king. This is the simplest example demonstrating why piece subclasses alone cannot decide all legality.
+
+No Chess PDF was supplied. The pinned Game review below observed king capture as a winning condition and no king-safety simulation in that path. Our candidate-board design corrects those teaching limitations but remains restricted: omitted special moves and draw rules mean this is not a complete chess engine. Individual external piece implementations were not audited.
+
+**[SAY THIS]** “I separate pseudo-legal movement from legal game moves. I will implement ordinary moves first and explicitly defer castling, en passant, promotion and history-based draws rather than claim complete chess.”
+
+## Objects and drawing order
+
+The minimal diagram below is the **[RECOMMENDED] FIRST DIAGRAM**. A full inheritance tree of six pieces can be added later; it does not replace king-safety validation.
+
+| Step | DRAW / WRITE INSIDE | SAY THIS | WHY / CHECKPOINT / NEXT |
+|---|---|---|---|
+| 1 | Move: from, to | “This is a request, not authority to change a square.” | Immutable input visible; add board |
+| 2 | Board: cells, copy, apply, kingAttacked | “Board answers occupancy and attack queries for a position.” | Position owner visible; add behavior |
+| 3 | Piece: colour, pseudoLegal, attacks | “Movement geometry and attack geometry are related but distinct.” | Pawn distinction possible; add coordinator |
+| 4 | Game: turn, status, history, play | “Game decides ownership, turn order and whether a candidate may commit.” | Full legality owner visible; add temporary state |
+| 5 | Candidate Board beside live Board | “A rejected simulation never changes live history or turn.” | Rollback strategy visible; trace pin |
+
+## Exactly how to present this
+
+| Stage | DO / DRAW | EXACTLY WHAT I SHOULD SAY | WHY / NEXT |
+|---|---|---|---|
+| Open | Board and two players | “I will design the rules boundary for alternating legal moves, not a search AI.” | Scope; clarify completeness |
+| Clarify | List omitted special moves | “For this first exercise I support ordinary moves and captures. The full engine needs additional position state.” | Avoid false completeness; identify objects |
+| Model | Game, Board, Piece, Move | “Piece knows its geometric rule; Game knows whose turn it is and whether the king remains safe.” | Separate responsibilities; success trace |
+| Validate | from/to, ownership, friendly destination, blockers | “I reject bad input before simulating. A valid geometric path is still only pseudo-legal.” | Layer validation; simulate |
+| Failure | Rook shielding king | “Moving the shield sideways exposes check. I discard the candidate, leaving board, turn and history unchanged.” | Show the essential invariant; code |
+| Code | copy → apply → attacked? → evaluate → commit | “I compute the next status before committing the candidate so evaluation failure cannot partially advance the game.” | Explicit commit boundary; adjudicate |
+| Defend | Check/no-check versus legal response | “Checkmate is in check with no legal response. Stalemate is no legal response without check. Capturing a king is not legal chess.” | Correct termination; close |
+| Close | Optional undo state | “Copies simplify correctness on 64 squares. Make/unmake is an optimization requiring restoration of every position field.” | Trade-off before optimization; questions |
+
+## Worked runtime and failure
+
+```mermaid
+sequenceDiagram
+  actor Player
+  participant Game
+  participant Piece
+  participant CandidateBoard
+  Player->>Game: play(move)
+  Game->>Game: validate turn and occupancy
+  Game->>Piece: pseudoLegal(board, move)
+  Game->>CandidateBoard: copy live board and apply move
+  Game->>CandidateBoard: kingAttacked(mover)
+  alt own king exposed
+    Game-->>Player: reject with live state unchanged
+  else safe candidate
+    Game->>Game: evaluate next player and commit candidate
+    Game-->>Player: accepted move and new status
+  end
+```
+
+Example position: White king e1, White rook e2, Black rook e8, Black king a8, with other squares empty. White's e2→f2 move has valid rook geometry, but removing the e-file shield exposes e1 to the black rook. Reject it. Use a properly validated fixture and do not introduce omitted special-move rights into the test.
+
+| Next player in check? | Has a legal response? | Status under supported rules |
+|---|---|---|
+| No | Yes | Active |
+| Yes | Yes | Check, game continues |
+| Yes | No | Checkmate |
+| No | No | Stalemate |
+
+**[MUST UNDERSTAND]** attack queries must not recursively depend on full legal-move generation. **[SHOULD BE ABLE TO CODE]** validate/simulate/check/commit. **[OPTIONAL]** search AI and move-generation optimizations.
+
 ## Exact study order
 
 1. **0–5 minutes:** define the difference between pseudo-legal movement and a legal move.
@@ -83,6 +167,25 @@ This original teaching flow corrects and extends the limited behavior seen in th
 The candidate board is discarded; live board, history, and turn remain unchanged.
 Capturing an opposing king is rejected by basic validation rather than interpreted as checkmate.
 
+## Visual invariant: legal move is more than piece movement
+
+![A black rook on e8 is blocked by a white rook on e2 in front of the white king on e1. Moving the white rook to f2 exposes its king and must be rejected.](/img/concepts/chess-pinned-rook.svg)
+
+The white rook's move from e2 to f2 passes its movement-shape test: one horizontal square, with no intervening blocker. It fails the separate king-safety test because the e-file becomes open. The right board is only a speculative copy; rejecting it must not alter the position on the left. Other pieces are omitted to isolate this rule, not to depict a complete legal game setup.
+
+```mermaid
+flowchart LR
+  Move["Proposed move for active side"] --> Shape["Validate piece movement, path and occupancy"]
+  Shape --> Simulate["Apply candidate to temporary position"]
+  Simulate --> King{"Own king remains safe?"}
+  King -->|No| Reject["Discard candidate; preserve position and turn"]
+  King -->|Yes| Commit["Commit move and update game status"]
+```
+
+A piece can have a valid movement shape while the move illegally exposes its king. King capture is not the normal legal-chess termination rule; checkmate means check with no legal escape. This conceptual pipeline exceeds a movement-only teaching excerpt and is not a claim of a complete chess engine.
+
+**Checkpoint:** moving a pinned piece can fail after geometric validation. Castling, en passant, promotion, repetition and draw rules need explicit state; a production application should rely on a tested rules engine.
+
 ## Original Java critical method
 
 Excerpt inside `Game`; `validateBasic()` includes bounds, turn, friendly occupancy, and king-capture rejection.
@@ -143,3 +246,18 @@ When special moves are added, candidate state must include castling rights, en-p
 - Reviewed [ChessDemo](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/chess/ChessDemo.java) and [Game](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/chess/Game.java) locally at the pinned commit.
 - Observed: Game delegates to piece validation, mutates cells, records history, and declares a win on capturing a King. Its reviewed move path does not check the supplied player against currentTurn or perform a king-safety simulation.
 - Individual piece implementations were not reviewed here; no broad claim about their correctness is made. The corrected teaching protocol above is original; Java was not executed.
+
+## Answered follow-ups and test oracles
+
+1. **Why separate attacks from movement?** Pawns attack diagonally but ordinarily move forward. King safety also needs attack information without mutually recursive legal-move checks.
+2. **Can a pinned piece attack a square?** Attack-map semantics used for king safety must follow the rules of chess, including attacks by constrained pieces. Do not derive them merely by enumerating fully legal opponent moves.
+3. **What state does castling add?** Castling rights and checks for occupied path, starting check and attacked transit/destination squares. “King and rook are on original squares” is insufficient after either has moved.
+4. **Why is en passant tricky?** The captured pawn is removed from a different square, potentially exposing a rook or bishop attack. The candidate must apply the entire move, not just relocate one piece.
+5. **What does promotion change?** The move includes a valid promotion choice and creates the resulting piece before attack/status evaluation. It is not merely a UI label change.
+6. **What must undo restore?** Captures, board cells, side to move, status, castling rights, en-passant target and counters/history needed by supported draw rules. The Move coordinates alone are insufficient.
+7. **Does Board.copy need deep copies?** All mutable position state must be isolated. Immutable piece values can be shared, but shared mutable fields must not leak candidate changes into the live position.
+8. **What about complete product implementation?** Delegate rules to a tested chess library and wrap its API for UI, history and persistence. This guide teaches ownership and interview reasoning, not a replacement production engine.
+
+**Test oracles:** blocked rook, friendly capture, wrong turn and exposed king all preserve the complete position and history. A legal move changes turn exactly once. Restricted mate/stalemate fixtures must not rely on omitted promotion, castling or en-passant responses.
+
+**Final rehearsal:** explain the pinned-rook position, draw candidate versus live state, write the four-case status table, then state completeness limits before discussing piece polymorphism.

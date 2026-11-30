@@ -7,20 +7,34 @@ title: Promise.race
 
 A custom implementation of `Promise.race` that resolves or rejects as soon as the **first** promise settles.
 
+More precisely, the first processed settlement reaction wins. Already-settled inputs queue reactions in iteration order. This helper uses native promises and does not implement native static-method subclass behavior.
+
+## Visual model
+
+![Two microtask queues compare direct rejection handling with an extra catch hop: rejected input A wins correctly only when both handlers attach in the same then call.](/img/concepts/race-microtask-order.svg)
+
+Both inputs are already settled when iteration attaches reactions, so A's reaction is queued before B's. In the incorrect lower row, A's first job only forwards rejection to an intermediate promise; the actual `reject` callback waits behind B. This concrete queue explains why an apparently equivalent refactor changes the winner.
+
+```mermaid
+sequenceDiagram
+    participant Inputs
+    participant Microtasks
+    participant Result
+    Inputs->>Microtasks: attach fulfillment and rejection directly
+    Microtasks->>Result: first processed reaction settles race
+    Microtasks->>Result: later settlement attempt
+    Note over Result: later attempts have no effect
+```
+
+Do not attach rejection on a separate `.catch()` after `.then()`: that adds an extra microtask hop. An already fulfilled second input can then incorrectly beat an already rejected first input.
+
 ## Implementation
 
 ```js
 function Promiserace(promises) {
     return new Promise((resolve, reject) => {
-        if (!Array.isArray(promises)) {
-            reject("give the array correctly");
-            return;
-        }
-
-        for (const p of promises) {
-            Promise.resolve(p)
-                .then((res) => resolve(res))
-                .catch((err) => reject(err));
+        for (const promise of promises) {
+            Promise.resolve(promise).then(resolve, reject);
         }
     });
 }
@@ -42,4 +56,16 @@ Promiserace([p1, p2, p3])
 
 - The first promise to settle (resolve or reject) wins
 - Subsequent settlements are ignored because a `Promise` can only settle once
-- Non-promise values are wrapped with `Promise.resolve()` and settle immediately
+- Non-promise values are adopted with `Promise.resolve()`; the race's reaction still runs in a microtask, not inline
+
+## Boundaries to test
+
+| Input | Expected outcome |
+|---|---|
+| `[]` | Pending forever: no input can win |
+| `[Promise.reject('no'), Promise.resolve('yes')]` | Reject with `'no'` |
+| `[Promise.resolve('yes'), Promise.reject('no')]` | Fulfill with `'yes'` |
+| `[42]` | Fulfill with 42 asynchronously |
+| Non-iterable object | Reject with TypeError |
+
+**Timeout is not cancellation.** If a timer wins against fetch, the request continues unless an AbortSignal requests cancellation. Clear obsolete timers separately. Race waits for first settlement; `Promise.any` instead seeks the first fulfillment.

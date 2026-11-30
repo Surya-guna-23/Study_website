@@ -37,6 +37,19 @@ Return the **maximum amount of water** a container can store.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Ends["Left height 2; right height 7"] --> Limit["Area limited by height 2"]
+  Limit --> Keep["Keep left: width shrinks, height cannot exceed 2"]
+  Keep --> Move["Discard left endpoint after recording area"]
+```
+
+Moving the taller side while keeping the shorter endpoint cannot improve the current area: width decreases and the limiting height stays at most the shorter height. This proves the shorter endpoint can be discarded after evaluating the pair. The rule is an elimination argument, not just a hope of finding a taller line.
+
+**Checkpoint:** equal endpoint heights allow either side to move. Width is the index difference, not the number of entries including both ends.
+
 ## Solution
 
 **Approach:** Use two pointers starting at both ends. Calculate the area as `min(height[l], height[r]) * (r - l)`. Move the pointer with the smaller height inward — keeping the taller line gives a better chance of finding a larger area.

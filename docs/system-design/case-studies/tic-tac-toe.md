@@ -8,6 +8,103 @@ description: A beginner guide to turns, move validation, and terminal game state
 Build a two-player game where an invalid move never consumes a turn.
 **Model provenance:** the diagram, API, and Java excerpt below are original pedagogical models, not exact repository UML or copied implementations.
 
+## BEGINNER START HERE
+
+**Read first:** [Problem and interview opening](#problem-and-interview-opening). **Complete speaking script:** [Exactly how to present this](#exactly-how-to-present-this). The interactive slides above are for rehearsal; the sections below explain the reasoning in depth.
+
+| Stage | Read | Learn | Ready to continue when |
+|---|---|---|---|
+| 1. Understand the problem | [Problem and interview opening](#problem-and-interview-opening) | A legal move changes one cell and possibly ends the game | Explain one turn in three sentences |
+| 2. Requirements and assumptions | [Requirements](#requirements-assumptions-and-invariants) | Bounds, turn ownership, terminal states | State four rejection cases |
+| 3. Classes and responsibilities | [Responsibility boundaries](#responsibility-boundaries) | State owner versus coordinator | Explain why Board does not switch turns |
+| 4. Minimum diagram | [Minimal class diagram](#minimal-class-diagram) | Game, Board, Player | Draw three boxes from memory |
+| 5. Drawing step by step | [Whiteboard rehearsal](#whiteboard-rehearsal) | Add one responsibility at a time | Narrate each arrow |
+| 6. Exact speaking script | [Exactly how to present this](#exactly-how-to-present-this) | A complete presentation order | Present without reading definitions |
+| 7. Runtime sequence | [Runtime and failure sequence](#runtime-and-failure-sequence) | Validate before placing | Trace a rejected move without mutation |
+| 8. Java | [Original Java critical method](#original-java-critical-method) | Ordered guards and terminal evaluation | Code the critical method |
+| 9. Patterns and trade-offs | [Pattern decision and tradeoffs](#pattern-decision-and-tradeoffs) | Why no named pattern is mandatory | Defend a simpler model |
+| 10. Follow-up practice | [Answered follow-ups](#answered-follow-ups) | Extensions and failure boundaries | Complete the three practice rounds |
+
+**[MUST LEARN] Stages 1–8: MUST LEARN FIRST.** Stages 9–10 are **LEARN AFTER THE BASICS**. Do not begin with inheritance or an AI opponent.
+
+## Problem and interview opening
+
+Think of a single game as a state machine: board contents, current player, and status move forward together. A request is not a completed turn until it passes validation. The last free square can complete a winning line, so checking draw first would produce the wrong result.
+
+**[SAY THIS]** “I will design a local two-player game. I will clarify the rules, identify who owns cells and turns, and implement one move that either changes the game consistently or rejects without changing anything.”
+
+## Source review and teaching choices
+
+**Reviewed on 2026-11-30:** full extracted text of the supplied five-page PDF and the cached `TicTacToeGame.java` at the pinned commit linked below. PDF images were not visually inspected; Java was not executed. This is the saved source snapshot, not a claim that current upstream `main` is unchanged.
+
+| Evidence | What it establishes | What this guide changes |
+|---|---|---|
+| PDF pages 1–2 | Two players, 3×3 board, wins, draws, invalid moves rejected | Makes coordinate and failure contracts explicit |
+| PDF pages 3–4 | PieceType, piece subclasses, Board, Player, game orchestration | Uses a mark value when X/O have no different behavior |
+| `startGame()` | Removes a player from a deque; restores it to the front when placement returns false | Exposes a command method instead of mixing input parsing with game mutation |
+| `checkForWinner()` | Checks row, column, and both diagonals in the game class | Teaching API delegates line evaluation to Board |
+| Input parsing in `startGame()` | Parses comma-separated integers without a local malformed-input handler | Treats input parsing errors separately from domain rejection |
+
+The PDF's Board description mentions win detection, while the inspected implementation puts `checkForWinner()` on the game. Both responsibility assignments can work; **do not claim the teaching diagram is generated from the repository**.
+
+## Responsibility boundaries
+
+| Object | Owns | Does not own | Interview explanation |
+|---|---|---|---|
+| Game | Current player, status, atomic move ordering | Console parsing | “Game decides whether a command may advance this game.” |
+| Board | Cells, bounds, occupancy, line evaluation | Player rotation | “Board answers questions about spatial state.” |
+| Player | Stable ID and assigned mark | Mutating arbitrary cells | “Identity is not permission to bypass the game.” |
+| UI boundary | Parse and display | Win rules | “A web UI or console can use the same move contract.” |
+
+The minimum diagram below is the **[RECOMMENDED] FIRST DIAGRAM**. Piece subclasses, computer-player strategies, persistence and network sessions are optional extensions, not prerequisites.
+
+## Exactly how to present this
+
+| Stage | WHAT I SHOULD DO / DRAW | EXACTLY WHAT I SHOULD SAY | WHY / WHAT THE INTERVIEWER SHOULD UNDERSTAND / NEXT |
+|---|---|---|---|
+| Open | Keep the board empty | “Two players alternate placing marks. A line wins; a full board without a line draws.” | Establish the use case; next clarify variants |
+| Clarify | Write 3×3, X first, no undo | “Are coordinates zero-based, and should invalid input retain the same player's turn? I will assume yes and reject moves after completion.” | Establish a testable contract; next state invariants |
+| Model | Draw Game, Board, Player | “Game owns turn and terminal state; Board owns cells; Player owns identity and mark.” | Explain every box; next connect them |
+| Connect | Game owns one Board and references two Players | “Players do not write cells directly. All moves pass through Game so turn and board cannot disagree.” | One mutation boundary; next trace a turn |
+| Trace | Number validate → place → win → draw → next | “I validate first, place once, then check win before draw. Only a valid nonterminal move changes the turn.” | Show executable ordering; next trace rejection |
+| Failure | Cross out the place arrow for an occupied cell | “If O chooses X's square, I return an error with O still current and every cell unchanged.” | Rejection preserves state; next code |
+| Code | Underline guards in `move` | “Each guard protects a rule before mutation. The terminal checks are ordered because the ninth move can win.” | Code corresponds to the diagram; next justify patterns |
+| Defend and close | Write optional WinRule interface off to the side | “No pattern is required for fixed rules. Strategy becomes useful for a real rule variant. My main guarantee is that rejected moves never advance the game.” | Abstractions follow requirements; next invite follow-ups |
+
+## Whiteboard rehearsal
+
+| Step | DRAW / WRITE INSIDE THE BOX | SAY TO THE INTERVIEWER | WHY / CHECKPOINT / NEXT |
+|---|---|---|---|
+| 1 | Board: `cells`, `place`, `winsAt`, `full` | “This is the spatial state, independent of input devices.” | One state owner visible; add player identity |
+| 2 | Player: `id`, `mark`; draw two references | “X and O are data because placement behavior is identical.” | Two distinct players visible; add coordinator |
+| 3 | Game: `turn`, `status`, `move` | “Game owns the order in which valid moves occur.” | Minimum design complete; draw the runtime |
+| 4 | Add rejected arrow returning to same player | “The retry belongs to the current player, not the next one.” | Failure preserves turn; add terminal branch |
+| 5 | WON and DRAW beside Game, arrows only from ACTIVE | “Once terminal, the command rejects even an empty square.” | No post-game mutation; move to code |
+
+## Runtime and failure sequence
+
+```mermaid
+sequenceDiagram
+  actor Player
+  participant Game
+  participant Board
+  Player->>Game: move(playerId, row, col)
+  Game->>Game: validate ACTIVE and current identity
+  Game->>Board: inBounds and empty
+  alt legal request
+    Game->>Board: place(row, col, mark)
+    Game->>Board: winsAt then full
+    Board-->>Game: outcome
+    Game->>Game: terminal status or switch turn
+    Game-->>Player: updated status
+  else invalid request
+    Game-->>Player: rejection
+    Note over Game,Board: No place call and no turn change
+  end
+```
+
+**Worked trace:** X plays `(0,0)`, O plays `(1,0)`, X plays `(0,1)`, O attempts `(0,0)` and is rejected. O still moves next and can choose `(1,1)`. X then plays `(0,2)` and wins. Used-cell counts are 1, 2, 3, 3, 4, 5. Asking for a move afterward must fail before checking the selected square.
+
 ## Exact study order
 
 1. **0–5 minutes:** write a three-move example and identify whose turn comes next.
@@ -75,6 +172,28 @@ The following is the original model's driver flow, not a literal repository call
 The UI shows the error and asks B again; the turn remains B and the used count remains one.
 After a winning move, even a vacant-cell request is rejected because the game is terminal.
 
+## Visual invariant: a move commits once
+
+![Before and after the ninth move: X fills the last cell and completes the main diagonal, so the full board is a win, not a draw.](/img/concepts/tic-tac-toe-last-move.svg)
+
+The left board has four marks from each player and no winning line. X's move at `(2, 2)` simultaneously fills the board and completes the diagonal. Both predicates become true, so their evaluation order changes the result. This is a reachable game position, not just a hypothetical branch in a flowchart.
+
+```mermaid
+flowchart TD
+  Move["Player proposes a cell"] --> Valid{"Correct turn, empty cell, game active?"}
+  Valid -->|No| Reject["Reject without changing board or turn"]
+  Valid -->|Yes| Place["Place one mark"]
+  Place --> Win{"Winning line completed?"}
+  Win -->|Yes| Won["Terminal win; no further moves"]
+  Win -->|No| Full{"Board full?"}
+  Full -->|Yes| Draw["Terminal draw"]
+  Full -->|No| Next["Advance exactly one turn"]
+```
+
+Check a win before a full-board draw: the final empty cell can complete a winning line. Rejected moves do not consume turns. These are conceptual validation boundaries, not additional classes to memorize.
+
+**Checkpoint:** attempt an occupied cell and verify both board and current player remain unchanged; then finish a win on the last cell and verify it is not reported as a draw.
+
 ## Original Java critical method
 
 Excerpt inside `Game`; `board`, `players`, `turn`, and `status` are surrounding fields.
@@ -135,4 +254,29 @@ For concurrent clients, serialize commands per game; an unsynchronized method al
 - Reviewed [PlayGame entry point](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/tictactoe/PlayGame.java) and [TicTacToeGame](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/tictactoe/TicTacToeGame.java) locally at the pinned commit.
 - Observed: the entry initializes and starts the game; the game rotates a deque, restores the player to the front after a rejected placement, and scans lines for wins.
 - Review is limited to those two files; Java was not executed and no claim is made about complete input safety.
-- [Supplied PDF](https://drive.google.com/file/d/1JgTipI2hutFrd3YxDpE8L2KukIr0VC7H/view?usp=drive_link) was not reviewed; its diagrams are not being reproduced.
+- [Supplied PDF](https://drive.google.com/file/d/1JgTipI2hutFrd3YxDpE8L2KukIr0VC7H/view?usp=drive_link): all five pages of extracted text read on 2026-11-30. Embedded diagrams were not visually verified or reproduced.
+
+## Answered follow-ups
+
+1. **Why not a State class for every status?** Three status values and one command need only guarded transitions. State objects become useful when many operations have different behavior in each state.
+2. **How does N×N change complexity?** Board storage is O(N²); scanning the affected row, column and diagonals is O(N) per move. A fixed 3×3 board has a small constant cost. General K-in-a-row is a different rule, not simply changing array size.
+3. **Can counters make wins O(1)?** For full-line, two-mark rules, row/column/diagonal counts can help. They add invariants for undo, reset and replay; do not introduce them before a measured need.
+4. **How would undo work?** Record accepted moves, including previous turn/status, and define whether undo after a win is allowed. Undo must restore cells, used count and status together, not just erase a mark.
+5. **How do network duplicates work?** Serialize commands per game and attach a command ID plus expected version. Matching retries return the stored outcome; stale or conflicting requests do not write again. The displayed local Java method does not implement that protocol.
+6. **What if the renderer fails after a legal move?** The domain move remains accepted. Re-render its latest snapshot; do not play it again to repair the UI.
+7. **What do you code first?** Guards, placement, win-before-draw and turn advancement. Then implement/test the Board predicates, including boundaries and both diagonals.
+8. **Which implementation details are verified?** The cited snapshot's deque rotation and line scans were read. The command API, explicit terminal guard and network protocol here are teaching choices, not claims about the source.
+
+## Final revision and test oracles
+
+**[MUST UNDERSTAND]** one accepted move = one placement; **[SHOULD BE ABLE TO CODE]** validate-before-mutate; **[OPTIONAL]** undo, AI and distributed sessions.
+
+| Test | Exact expected result |
+|---|---|
+| Wrong player, occupied square, negative/out-of-range coordinate | Same board, current player, used count and status |
+| Three marks in any complete line | WON, even if that move fills the board |
+| Full board without line | DRAW, no next turn |
+| Any move after WON/DRAW | Rejected without consulting mutable UI state |
+| Two requests for the same turn | Only one accepted under a serialized per-game boundary |
+
+**Five-minute rehearsal:** 45 seconds of rules, 90 seconds of three boxes, 90 seconds of success/rejection traces, then 75 seconds of code ordering and optional extensions. Return to the first failed checkpoint rather than memorizing the entire source.

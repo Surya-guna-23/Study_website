@@ -34,6 +34,19 @@ You are given two **non-empty** linked lists representing two non-negative integ
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  First["Reverse digits: 2 to 4 to 3; 5 to 6 to 4"] --> Units["2 + 5 = 7: digit 7, carry 0"]
+  Units --> Tens["4 + 6 = 10: digit 0, carry 1"]
+  Tens --> Hundreds["3 + 4 + 1 = 8: result 7 to 0 to 8"]
+```
+
+Each node is one decimal place, least significant first. The result prefix is already final; only the carry crosses into the next column. Missing nodes contribute zero, and a final carry can create an additional node after both inputs end.
+
+**Checkpoint:** `9 -> 9` plus `1` becomes `0 -> 0 -> 1`. Do not convert whole lists to a JavaScript Number: long inputs can exceed exact integer precision.
+
 ## Solution
 
 **Approach:** Traverse both lists simultaneously, adding corresponding digits along with the carry. Create a new node for each digit of the result. Handle carry after the loop ends.

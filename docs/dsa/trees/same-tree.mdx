@@ -33,6 +33,19 @@ Given the roots of two binary trees `p` and `q`, return `true` if they are **str
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Pair["Compare corresponding nodes"] --> Both["Both null: matching empty subtrees"]
+  Pair --> Mismatch["One null or unequal values: false"]
+  Pair --> Recurse["Equal values: compare left pair AND right pair"]
+```
+
+The recursive contract checks both structure and values at corresponding positions. Matching traversal values alone can hide different shapes, so null positions matter. Both child comparisons must succeed; one matching branch is insufficient.
+
+**Checkpoint:** a root with only a left child differs from an equal-valued root with only a right child. The algorithm short-circuits at a mismatch and need not traverse the remaining unmatched branches.
+
 ## Solution
 
 **Approach:** Walk both trees in lock-step. Three checks at each pair of nodes:

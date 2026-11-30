@@ -37,6 +37,18 @@ Return `true` if there is a cycle, otherwise return `false`.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Entry["Both pointers enter a cycle of length 4"] --> Gap["Fast gains one position per iteration"]
+  Gap --> Wrap["Relative gap wraps modulo 4"] --> Meet["Within 4 iterations they meet"]
+```
+
+Inside a cycle, the relative distance changes by one each iteration, so the pointers must eventually share a node. On an acyclic list, fast instead reaches a missing link. Compare node identity, not stored values, and guard both fast and its next link before moving two steps.
+
+**Checkpoint:** one node linking to itself is cyclic; two distinct nodes with equal values and no back-link are not. Meeting proves a cycle but does not by itself identify its entry.
+
 ## Solution
 
 **Approach:** Floyd's Tortoise and Hare — use two pointers, `slow` moves one step and `fast` moves two steps. If there's a cycle, they will eventually meet. If `fast` reaches `null`, there's no cycle.

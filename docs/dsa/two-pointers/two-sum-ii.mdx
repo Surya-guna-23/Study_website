@@ -39,6 +39,18 @@ You may not use the same element twice. The tests are generated such that there 
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  First["2 at index 0: need 7"] --> Store["Remember 2 at index 0"]
+  Store --> Next["7 at index 1: find earlier 2"] --> Answer["Convert to 1-based positions: 1, 2"]
+```
+
+The shown map solution uses the same earlier-index invariant as Two Sum and converts indices only when returning. It does not exploit sorted order for constant space. For a strict constant-extra-space requirement, use opposite-end pointers instead: a sum below target discards the left endpoint; a sum above target discards the right.
+
+**Checkpoint:** `[2, 7, 11, 15]`, target 9, returns `[1, 2]`, not `[0, 1]`. Duplicate values are allowed when they occupy different positions.
+
 ## Solution
 
 **Approach:** Use a `Map` to store each number's index. For each element, check if `target - numbers[i]` exists in the map. Since the result is **1-indexed**, add `1` to both indices.

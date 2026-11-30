@@ -8,6 +8,82 @@ description: Model ordered delivery events, score projections, extras, and repla
 Build a live score model where one accepted delivery updates a consistent score and can notify several views.
 **Model provenance:** the diagram, ingestion protocol, and excerpt are original pedagogical models, not exact repository UML. They extend beyond the reviewed random-delivery demonstration.
 
+## BEGINNER START HERE
+
+**Read first:** [Problem and source boundary](#problem-and-source-boundary). **Full script:** [Exactly how to present this](#exactly-how-to-present-this).
+
+| Stage | Read | Learn / checkpoint |
+|---|---|---|
+| 1. Problem | [Problem and source boundary](#problem-and-source-boundary) | Separate scoring from publishing |
+| 2. Requirements | [Requirements, assumptions, and invariants](#requirements-assumptions-and-invariants) | Distinguish events, legal balls and runs |
+| 3. Objects | [Objects and drawing order](#objects-and-drawing-order) | Give one owner authority to score |
+| 4. Diagram | [Minimal class diagram](#minimal-class-diagram) | Draw scorer, event, score and observer |
+| 5. Whiteboard | [Objects and drawing order](#objects-and-drawing-order) | Show acceptance before fan-out |
+| 6. Script | [Exactly how to present this](#exactly-how-to-present-this) | Present one over with an extra |
+| 7. Runtime | [Worked runtime and failure](#worked-runtime-and-failure) | Handle duplicates and sequence gaps |
+| 8. Java | [Original Java critical method](#original-java-critical-method) | Explain identity then order then reduce |
+| 9. Decisions | [Pattern decision and tradeoffs](#pattern-decision-and-tradeoffs) | Keep Observer out of authoritative mutation |
+| 10. Practice | [Answered follow-ups and test oracles](#answered-follow-ups-and-test-oracles) | Defend corrections and resynchronization |
+
+Stages 1–8 are **MUST LEARN FIRST**. Tournament rules, rain adjustments, durable event sourcing and advanced correction policy are **LEARN AFTER THE BASICS**.
+
+## Problem and source boundary
+
+A live score is not a number that every subscriber increments independently. It is an authoritative state produced by accepting valid scoring events in order, then publishing the result. A scoreboard refresh failure must not lose a wicket or score a ball twice.
+
+No Cricbuzz PDF was supplied. The narrow pinned review below observed a random-delivery example notifying batting/bowling observers. This original deterministic ingestion model adds event identity, order, extras and correction reasoning; it does not claim those mechanisms exist in the reviewed sample.
+
+**[SAY THIS]** “I will first model one limited-overs innings with trusted scoring input. Delivery count, legal-ball count, batter runs and team runs are different values, so I will not store an over as a decimal number.”
+
+## Objects and drawing order
+
+Use the **[RECOMMENDED] FIRST DIAGRAM** below. Add Match/Team/Player entities after the authoritative scoring path, not instead of it.
+
+| Step | DRAW / WRITE INSIDE | SAY THIS | WHY / CHECKPOINT / NEXT |
+|---|---|---|---|
+| 1 | DeliveryEvent: ID, sequence, runs, extras, legal | “This is immutable scoring input, not just a random run value.” | Input facts visible; add score |
+| 2 | Scorecard: team runs, wickets, legal balls | “The reducer produces a consistent snapshot of all derived values.” | Projection visible; add acceptance |
+| 3 | Scorer: nextSequence, accepted, accept | “One owner validates identity and ordering before applying an event.” | Mutation boundary visible; add observers |
+| 4 | ScoreObserver: onScore(version, snapshot) | “Views receive committed versions; they cannot each redefine the official score.” | Fan-out separated; trace failures |
+| 5 | Correction revision back to ordered event history | “Corrections replay dependent state rather than adjusting one total blindly.” | Audit and dependency visible; rehearse |
+
+## Exactly how to present this
+
+| Stage | DO / DRAW | EXACTLY WHAT I SHOULD SAY | WHY / NEXT |
+|---|---|---|---|
+| Open | One innings and scoreboard | “I will accept authoritative delivery events and publish a consistent live score.” | Scope; clarify cricket rules |
+| Clarify | Wide, legal balls and team/batter totals | “A wide adds a team extra but does not advance the legal-ball count. Over notation is quotient and remainder, not decimal arithmetic.” | Make domain model correct; identify |
+| Model | Event → Scorer → Scorecard → observers | “Only the scorer accepts events; observers display committed state.” | Single authority; trace |
+| Success | E1 accepted at sequence 1 | “I validate the event, reduce it into the next snapshot, record it, then notify after commit.” | Correct ordering; retry |
+| Duplicate | Same ID versus same sequence | “ID tells me whether this exact event already ran. Sequence tells me whether it is the next event. I need both.” | Different concerns; failure |
+| Failure | E3 before E2 | “I reject or buffer the gap outside the reducer. Scoring ahead changes strike and later interpretation.” | Preserve ordered meaning; code |
+| Code | identity → sequence → validate → reduce → save | “The reducer is pure, and replay returns the historical recorded result, not necessarily today's latest score.” | Explain API semantics; defend |
+| Close | Observer error and revision arrow | “A subscriber failure does not undo scoring. A correction creates a revision and recomputes all dependent projections.” | Observer versus accounting authority; questions |
+
+## Worked runtime and failure
+
+```mermaid
+sequenceDiagram
+  participant Feed
+  participant Scorer
+  participant Scorecard
+  participant Observer
+  Feed->>Scorer: E1 sequence 1
+  Scorer->>Scorer: validate identity, order and delivery
+  Scorer->>Scorecard: pure reduction
+  Scorecard-->>Scorer: next snapshot
+  Scorer->>Scorer: commit event and version
+  Scorer-->>Observer: versioned snapshot after commit
+  Feed->>Scorer: duplicate E1
+  Scorer-->>Feed: saved result without rescoring
+  Feed->>Scorer: E3 before E2
+  Scorer-->>Feed: sequence gap without mutation
+```
+
+Example events: legal dot, wide worth one extra, legal four, legal single, legal dot, legal two, legal dot. Seven events yield six legal balls, team total 8, aggregate batter runs 7 and extras 1. Display the completed over as `1.0`; the innings reducer separately handles strike and player assignment under the agreed rules.
+
+**[MUST UNDERSTAND]** identity and sequence solve different problems. **[SHOULD BE ABLE TO CODE]** atomic acceptance and pure reduction boundary. **[OPTIONAL]** checkpoints and distributed subscriber recovery.
+
 ## Exact study order
 
 1. **0–5 minutes:** score an over with ordinary runs, a wide, and a wicket by hand.
@@ -82,6 +158,20 @@ The original teaching driver accepts explicit events instead of randomly simulat
 When E1 is replayed with identical content, return its recorded result without changing current totals.
 For a corrected wicket, retain the original audit record and replay the ordered stream with a superseding revision; do not subtract a guessed run total alone.
 
+## Visual invariant: one delivery event updates one score state
+
+```mermaid
+flowchart LR
+  Event["Delivery with match ID, event ID and sequence"] --> Validate["Validate order and deduplicate"]
+  Validate --> Reduce["Apply scoring rules to authoritative state"]
+  Reduce --> Commit["Commit new score and accepted event position"]
+  Commit --> Publish["Publish versioned score snapshot to observers"]
+```
+
+The reducer owns scoring rules; observers display committed results. A duplicate delivery must not add runs or a legal ball again. Runs and legal-ball count are separate facts: a wide can change score without advancing the over's legal-ball count.
+
+**Checkpoint:** two callbacks carrying the same event ID cause one score update. An out-of-order event needs a declared buffering/rejection policy, while a correction should reference prior history and be replayable rather than editing unrelated counters ad hoc.
+
 ## Original Java critical method
 
 Excerpt inside a single-innings `Scorer`; `Saved` holds the immutable event and result, and `reduce()` is pure.
@@ -142,3 +232,18 @@ For durability, persist the event, projection version, and notification outbox i
 - Reviewed [BallDetails](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/cricbuzz/Inning/BallDetails.java) and [BattingScoreUpdater](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/cricbuzz/ScoreUpdater/BattingScoreUpdater.java) locally at the pinned commit.
 - Observed: BallDetails creates batting/bowling observers, simulates normal deliveries with random runs/wickets, and notifies them; the batting observer updates player totals and ball count.
 - Other match and bowling implementations were not reviewed here. Extras, deduplication, correction replay, and durable ingestion above are original extensions; Java was not executed.
+
+## Answered follow-ups and test oracles
+
+1. **Why not `overs += 0.1`?** Cricket's over display is base-six notation. Store legal balls as an integer, display `balls / 6` and `balls % 6`, and never use the display value in arithmetic.
+2. **Does every dismissal credit the bowler?** No. Run-outs are a simple counterexample. Store dismissal type and explicit scoring rules instead of incrementing every wicket counter together.
+3. **Can a duplicate with new content be a correction?** Not implicitly. Reject identity conflicts and require a new revision linked to the original event with authorization and audit history.
+4. **Why replay a corrected wicket?** It can change who bats next, strike, individual statistics and termination. Adjusting only the team total leaves dependent state inconsistent.
+5. **What if a correction makes later events invalid?** Surface the conflict for authoritative correction. Replay must validate downstream events, not manufacture replacement batters or pretend all later inputs remain legal.
+6. **What if an observer fails?** Retry delivery or allow snapshot resynchronization. Keep the committed authoritative score intact and version notifications.
+7. **Does Observer mean asynchronous delivery?** No. It describes notification relationships. Queueing, retries and durability are separate implementation decisions.
+8. **How do clients handle a version gap?** Fetch a current authoritative snapshot or a supported delta range, then resume. Guessing missing increments can double count corrected events.
+
+**Test oracles:** seven events with one wide yield six legal balls; identical retry does not advance sequence; conflicting duplicate changes nothing; E3 before E2 is not scored; observer failure leaves the accepted version intact; correction replay updates every affected projection or reports an invalid downstream event.
+
+**Final rehearsal:** score the seven-event over by hand, draw one authority with two observers, then explain a duplicate, a gap and a correction as three different operations.

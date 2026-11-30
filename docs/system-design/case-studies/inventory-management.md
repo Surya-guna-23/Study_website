@@ -8,6 +8,88 @@ description: An original guide to on-hand stock, reservations, fulfillment, and 
 Start with the invariant that an order may reserve only stock that is physically on hand and not already reserved.
 **Model provenance:** all diagrams and Java below are original pedagogical models, not exact repository UML. The supplied inventory link belongs to a different repository that was not fetched or reviewed.
 
+## BEGINNER START HERE
+
+**First reading:** [Problem and source boundary](#problem-and-source-boundary). **Full script:** [Exactly how to present this](#exactly-how-to-present-this).
+
+| Stage | Read | Learn / checkpoint |
+|---|---|---|
+| 1. Problem | [Problem and source boundary](#problem-and-source-boundary) | Distinguish physical units from promises |
+| 2. Requirements | [Requirements, assumptions, and invariants](#requirements-assumptions-and-invariants) | State all three counter invariants |
+| 3. Responsibilities | [Objects and drawing order](#objects-and-drawing-order) | Identify warehouse-SKU ownership |
+| 4. Diagram | [Minimal class diagram](#minimal-class-diagram) | Draw aggregate and write boundary |
+| 5. Whiteboard | [Objects and drawing order](#objects-and-drawing-order) | Explain reserve, ship and cancel arrows |
+| 6. Presentation | [Exactly how to present this](#exactly-how-to-present-this) | Show the counter arithmetic aloud |
+| 7. Runtime | [Worked runtime and failure](#worked-runtime-and-failure) | Trace competition for the last units |
+| 8. Java | [Original Java critical method](#original-java-critical-method) | Explain replay before availability checking |
+| 9. Patterns | [Pattern decision and tradeoffs](#pattern-decision-and-tradeoffs) | Justify transaction scope without forced patterns |
+| 10. Practice | [Answered follow-ups and test oracles](#answered-follow-ups-and-test-oracles) | Defend retries, shipment and shortages |
+
+Stages 1–8 are **MUST LEARN FIRST**. Multi-item allocation, batches and distributed fulfillment are **LEARN AFTER THE BASICS**.
+
+## Problem and source boundary
+
+Inventory is a record of physical sellable units and commitments against them. Reserving stock does not mean shipping it. Canceling an unshipped reservation does not mean receiving a new delivery.
+
+No Inventory PDF was supplied. The separate linked repository remains unreviewed; this expansion deliberately makes no claims about its class names, algorithms or correctness. Everything below is an original interview model. A source link is not evidence that this design was extracted from that implementation.
+
+**[SAY THIS]** “I will start with one warehouse-SKU reservation. The key invariant is zero or more reserved units, never more than on-hand stock; available is the difference.”
+
+## Objects and drawing order
+
+The existing diagram is the **[RECOMMENDED] FIRST DIAGRAM**. Treat a warehouse-SKU as the consistency boundary; an order containing many SKUs is a separate coordination problem.
+
+| Step | DRAW / WRITE INSIDE | SAY THIS | WHY / CHECKPOINT / NEXT |
+|---|---|---|---|
+| 1 | StockItem: warehouse-SKU, onHand, reserved | “This aggregate owns counters that must change consistently.” | Correct resource key visible; add ownership |
+| 2 | Reservation: ID, order owner, quantity, status | “A promise has identity so only that promise can be canceled or shipped.” | Lifecycle evidence visible; add use cases |
+| 3 | InventoryService: reserve, ship, cancel | “The service selects the aggregate and validates command ownership.” | Workflow visible; add persistence |
+| 4 | StockRepository: loadForUpdate, save | “The transaction saves counters and command identity together.” | Durable boundary visible; add notifications |
+| 5 | Optional low-stock event after commit | “Alerts are projections of committed stock, not the authority that changes counts.” | Secondary effects separated; trace |
+
+## Exactly how to present this
+
+| Stage | DO / DRAW | EXACTLY WHAT I SHOULD SAY | WHY / NEXT |
+|---|---|---|---|
+| Open | Warehouse shelf and order | “I support receive, reserve, cancel and ship for integer units of one SKU.” | Scope; clarify |
+| Clarify | onHand=10, reserved=3, available=7 | “Do we permit backorders? I assume no, so reserved cannot exceed sellable on-hand stock.” | Make invariant explicit; model |
+| Identify | StockItem and Reservation | “Counters tell me quantity; reservation identity tells me whose units they are.” | Avoid ownerless decrements; trace |
+| Reserve | reserved 3→5 | “Reserving two changes only the promise. Physical on-hand stays ten and available becomes five.” | Correct arithmetic; ship |
+| Ship | onHand 10→8, reserved 5→3 | “Shipment consumes both physical stock and the associated promise. Available remains five.” | Distinguish reserve from ship; failure |
+| Failure | Two requests see available=3 | “Search is advisory. The atomic writer rechecks availability, so only one request for two can commit.” | Explain race; code |
+| Code | request ID check before availability | “An identical retry returns the original reservation, even if remaining availability is now zero. A changed quantity is a conflict.” | Correct replay semantics; defend |
+| Close | Repository transaction box | “The aggregate invariant matters more than a behavioral pattern. Multi-SKU atomicity widens the transaction and needs an explicit policy.” | Avoid overselling claims; follow-ups |
+
+## Worked runtime and failure
+
+```mermaid
+sequenceDiagram
+  actor OrderA
+  actor OrderB
+  participant InventoryService
+  participant StockItem
+  OrderA->>InventoryService: reserve R1 for 2 units
+  InventoryService->>StockItem: atomic reserve with 3 available
+  StockItem-->>OrderA: R1 active, 1 available
+  OrderB->>InventoryService: reserve R2 for 2 units
+  InventoryService->>StockItem: recheck after R1
+  StockItem-->>OrderB: insufficient stock, no mutation
+  OrderA->>InventoryService: retry R1
+  InventoryService->>StockItem: identity and payload check
+  StockItem-->>OrderA: same reservation, still 1 available
+```
+
+| Operation from initial 10/0/10 | On-hand | Reserved | Available |
+|---|---:|---:|---:|
+| Reserve R1 for 4 | 10 | 4 | 6 |
+| Cancel R1 | 10 | 0 | 10 |
+| Repeat cancel R1 | 10 | 0 | 10 |
+| Reserve R2 for 4 | 10 | 4 | 6 |
+| Ship R2 | 6 | 0 | 6 |
+| Repeat ship R2 | 6 | 0 | 6 |
+
+**[MUST UNDERSTAND]** ship reduces both counters, cancel only reserved. **[SHOULD BE ABLE TO CODE]** identity check and atomic reserve. **[OPTIONAL]** movement ledger and warehouse-selection policy.
+
 ## Exact study order
 
 1. **0–5 minutes:** distinguish receiving, reserving, canceling, and shipping stock.
@@ -85,6 +167,19 @@ One reserves successfully; the second rechecks after serialization and is reject
 If an order cancels before shipment, cancel its active reservation; do not increase on-hand because the goods never left.
 Unknown warehouse fulfillment outcomes need reconciliation before cancellation, otherwise physically shipped goods may be resold.
 
+## Visual invariant: reserved stock is not available stock
+
+```mermaid
+flowchart LR
+  Initial["On hand 10; reserved 0; available 10"] --> Reserve["Reserve 3: on hand 10; reserved 3; available 7"]
+  Reserve --> Ship["Ship those 3: on hand 7; reserved 0; available 7"]
+  Reserve --> Release["Cancel instead: on hand 10; reserved 0; available 10"]
+```
+
+In this simplified model, available equals on-hand minus reserved. Reservation promises stock without physically removing it; shipment consumes both on-hand stock and its reservation. Damaged, quarantined or in-transit units require additional explicit categories rather than silently changing this equation.
+
+**Checkpoint:** shipping a reservation twice must not decrement stock twice. Concurrent reservations must atomically verify available quantity, and every release must identify the reservation it owns.
+
 ## Original Java critical method
 
 Excerpt inside one `StockItem`; all writers share its monitor and `requests` retains terminal reservations for idempotency.
@@ -147,3 +242,18 @@ The monitor provides no cross-process protection or crash persistence. A databas
 - [Supplied inventory repository directory](https://gitlab.com/shrayansh8/interviewcodingpractise/-/tree/main/src/main/java/com/conceptandcoding/LowLevelDesign/DesignOrderManagementSystem?ref_type=heads) belongs to `interviewcodingpractise`, not the locally reviewed `lld-lowleveldesign` clone.
 - That separate source was not fetched or reviewed; its classes, behavior, current revision, and correspondence to this model are unverified.
 - No pinned inventory implementation claim is made. The original excerpt was not executed and demonstrates only one in-memory consistency boundary.
+
+## Answered follow-ups and test oracles
+
+1. **Why retain canceled reservations?** They identify terminal operations. Deleting all evidence makes a delayed retry look like a new reservation and may consume units again.
+2. **Can reservation expiry always free stock?** Not if fulfillment may already have shipped it. Coordinate expiry with shipment state and reconcile uncertain external outcomes.
+3. **How do damaged units affect promises?** Record the physical shortage, prevent further sale and resolve affected reservations. Do not silently pretend all commitments remain fulfillable.
+4. **Is a row version enough?** Only if the write condition checks it and the retry recomputes against fresh state. Blindly retrying an old increment can violate availability.
+5. **What about all-or-nothing orders?** Lock all affected keys in stable order and commit together in one database, or use an explicitly compensating distributed workflow. Single-SKU success does not imply order-wide success.
+6. **How is cancellation authorized?** Validate the order/owner and reservation lifecycle at the service boundary. Knowing a reservation ID is not sufficient permission to release it.
+7. **What if receiving overflows a counter?** Bound inputs and use checked arithmetic. Positive quantities do not prevent integer overflow in an accumulated total.
+8. **Which failure is most revealing?** A shipment timeout followed by cancellation. Until physical dispatch is resolved, freeing the promise can resell units that already left the warehouse.
+
+**Test oracles:** every accepted command preserves `0 <= reserved <= onHand`; two contenders cannot reserve more than availability; same-ID same-payload replay changes no counters; cancel and ship cannot both consume an active reservation; rejected multi-item orders leave no accidental partial claims under an all-or-nothing contract.
+
+**Final rehearsal:** calculate receive/reserve/cancel/ship before drawing classes, then justify the ownership record and atomic write boundary. State openly that this is an original model, not an audit of the supplied separate repository.

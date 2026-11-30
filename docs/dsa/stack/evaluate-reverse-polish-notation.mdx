@@ -34,6 +34,19 @@ Valid operators are `+`, `-`, `*`, and `/`. Division between two integers should
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Numbers["Tokens: 8, 3, subtract"] --> Stack["Stack bottom 8, top 3"]
+  Stack --> Pop["Right operand = 3; left operand = 8"]
+  Pop --> Result["Push 8 - 3 = 5"]
+```
+
+The stack contains completed subexpression values awaiting a later operator. An operator consumes the two most recent subexpressions and replaces them with their result. Pop order is reversed relative to operand order, which matters for subtraction and division.
+
+**Checkpoint:** integer division truncates toward zero, so negative division must not use floor. A valid expression ends with exactly one stack value; general input validation should reject missing operands or leftover values.
+
 ## Solution
 
 **Approach:** Scan left to right. Push numbers onto a stack. When you meet an operator, pop the **top two** operands (the second popped is the left operand), apply the operator, and push the result back. The final value on the stack is the answer.

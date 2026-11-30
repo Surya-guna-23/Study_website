@@ -179,6 +179,18 @@ These observations make the example useful to discuss, not a production referenc
 
 ## Test the boundaries
 
+```mermaid
+flowchart TD
+    Request["Rename requested"] --> Validate{"Model accepts title?"}
+    Validate -->|No| Reject["Old title remains; render domain error"]
+    Validate -->|Yes| Commit["Store normalized title"]
+    Commit --> Render{"View succeeds?"}
+    Render -->|Yes| Shown["New title displayed"]
+    Render -->|No| Failure["Presentation failure; accepted model change remains"]
+```
+
+These failure branches have different state outcomes. Validation precedes mutation, but rendering follows it; a failed display must not be described as a rejected rename or an automatic rollback.
+
 | Test | Expected observation |
 |---|---|
 | Rename to padded valid text | Model stores normalized text; view renders exactly once |

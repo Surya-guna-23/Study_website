@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import { ArrowRight, RotateCcw } from 'lucide-react';
 import styles from './styles.module.css';
 
 const PROBLEMS = [
@@ -83,6 +84,21 @@ const PATTERNS = [
   '1-D Dynamic Programming',
 ];
 const LEVELS = ['All', 'Easy', 'Medium', 'Hard'];
+const STORAGE_PREFIX = 'study:dsa:progress:v1:';
+const STUDY_STATES = {
+  'not-started': 'Not started',
+  revisit: 'Revisit',
+  confident: 'Confident',
+};
+
+function readProgress() {
+  const saved = {};
+  for (const problem of PROBLEMS) {
+    const value = window.localStorage.getItem(`${STORAGE_PREFIX}${problem.slug}`);
+    if (value === 'revisit' || value === 'confident') saved[problem.slug] = value;
+  }
+  return saved;
+}
 
 const LEVEL_COLOR = {
   Easy: { bg: '#1b3a2a', fg: '#7ee2b8', bd: '#2e6b4d' },
@@ -101,7 +117,7 @@ function LevelBadge({ level }) {
   );
 }
 
-function Row({ p }) {
+function Row({ p, studyState, onStudyStateChange, ready }) {
   const href = useBaseUrl(`/docs/dsa/${p.slug}`);
   return (
     <tr>
@@ -112,6 +128,18 @@ function Row({ p }) {
       <td>
         <LevelBadge level={p.level} />
       </td>
+      <td>
+        <select
+          className={styles.select}
+          aria-label={`Study status for ${p.name}`}
+          value={studyState}
+          disabled={!ready}
+          onChange={(event) => onStudyStateChange(p.slug, event.target.value)}>
+          {Object.entries(STUDY_STATES).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </td>
     </tr>
   );
 }
@@ -120,6 +148,46 @@ export default function ProblemIndex() {
   const [query, setQuery] = useState('');
   const [pattern, setPattern] = useState('All');
   const [level, setLevel] = useState('All');
+  const [studyFilter, setStudyFilter] = useState('All');
+  const [progress, setProgress] = useState({});
+  const [ready, setReady] = useState(false);
+  const [storageError, setStorageError] = useState('');
+
+  useEffect(() => {
+    function load() {
+      try {
+        setProgress(readProgress());
+        setStorageError('');
+      } catch {
+        setStorageError('Saved progress is unavailable on this device.');
+      }
+      setReady(true);
+    }
+    function sync(event) {
+      if (event.key === null || event.key.startsWith(STORAGE_PREFIX)) load();
+    }
+    load();
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+
+  function updateProgress(slug, value) {
+    setProgress((current) => ({...current, [slug]: value}));
+    try {
+      if (value === 'not-started') window.localStorage.removeItem(`${STORAGE_PREFIX}${slug}`);
+      else window.localStorage.setItem(`${STORAGE_PREFIX}${slug}`, value);
+      setStorageError('');
+    } catch {
+      setStorageError('Progress could not be saved. Changes will be lost when this page closes.');
+    }
+  }
+
+  function clearFilters() {
+    setQuery('');
+    setPattern('All');
+    setLevel('All');
+    setStudyFilter('All');
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -127,33 +195,75 @@ export default function ProblemIndex() {
       (p) =>
         (pattern === 'All' || p.pattern === pattern) &&
         (level === 'All' || p.level === level) &&
-        (q === '' || p.name.toLowerCase().includes(q)),
+        (studyFilter === 'All' || (progress[p.slug] || 'not-started') === studyFilter) &&
+        (q === '' || `${p.name} ${p.pattern}`.toLowerCase().includes(q)),
     );
-  }, [query, pattern, level]);
+  }, [query, pattern, level, studyFilter, progress]);
+
+  const confident = PROBLEMS.filter((problem) => progress[problem.slug] === 'confident').length;
+  const revisit = PROBLEMS.filter((problem) => progress[problem.slug] === 'revisit').length;
+  const nextProblem = filtered.find((problem) => progress[problem.slug] === 'revisit') ||
+    filtered.find((problem) => !progress[problem.slug] || progress[problem.slug] === 'not-started');
+  const hasFilters = query !== '' || pattern !== 'All' || level !== 'All' || studyFilter !== 'All';
 
   return (
-    <div className={styles.wrapper}>
+    <section className={styles.wrapper} aria-label="DSA problem index">
+      <div className={styles.summary}>
+        <div>
+          <strong>{confident} / {PROBLEMS.length} confident</strong>
+          <span className={styles.summaryDetail}>{revisit} to revisit</span>
+          <progress className={styles.progress} value={confident} max={PROBLEMS.length} aria-label="Confident problems" />
+        </div>
+        {ready && nextProblem && (
+          <Link className={styles.next} to={`/docs/dsa/${nextProblem.slug}`}>
+            {progress[nextProblem.slug] === 'revisit' ? 'Review' : 'Study'}: {nextProblem.name}
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      {storageError && <p role="alert" className={styles.storageError}>{storageError}</p>}
       <div className={styles.controls}>
+        <label className={styles.searchField}>
+          Search
         <input
           className={styles.search}
-          type="text"
+          type="search"
           placeholder="Search problems…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        </label>
+        <label>
+          Pattern
         <select className={styles.select} value={pattern} onChange={(e) => setPattern(e.target.value)}>
           {PATTERNS.map((p) => (
             <option key={p} value={p}>{p === 'All' ? 'All patterns' : p}</option>
           ))}
         </select>
+        </label>
+        <label>
+          Difficulty
         <select className={styles.select} value={level} onChange={(e) => setLevel(e.target.value)}>
           {LEVELS.map((l) => (
             <option key={l} value={l}>{l === 'All' ? 'All levels' : l}</option>
           ))}
         </select>
+        </label>
+        <label>
+          Study status
+          <select className={styles.select} value={studyFilter} onChange={(event) => setStudyFilter(event.target.value)}>
+            <option value="All">All statuses</option>
+            {Object.entries(STUDY_STATES).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <button className={styles.reset} type="button" onClick={clearFilters} disabled={!hasFilters} aria-label="Clear filters" title="Clear filters">
+          <RotateCcw size={18} aria-hidden="true" />
+        </button>
       </div>
 
-      <div className={styles.count}>
+      <div className={styles.count} role="status">
         Showing {filtered.length} of {PROBLEMS.length} problems
       </div>
 
@@ -163,19 +273,23 @@ export default function ProblemIndex() {
             <th>Problem</th>
             <th>Pattern</th>
             <th>Difficulty</th>
+            <th>Study status</th>
           </tr>
         </thead>
         <tbody>
           {filtered.map((p) => (
-            <Row key={p.slug} p={p} />
+            <Row key={p.slug} p={p} studyState={progress[p.slug] || 'not-started'} onStudyStateChange={updateProgress} ready={ready} />
           ))}
           {filtered.length === 0 && (
             <tr>
-              <td colSpan={3} className={styles.empty}>No problems match your filters.</td>
+              <td colSpan={4} className={styles.empty}>
+                No problems match your filters.
+                <button type="button" className={styles.emptyReset} onClick={clearFilters}>Clear filters</button>
+              </td>
             </tr>
           )}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }

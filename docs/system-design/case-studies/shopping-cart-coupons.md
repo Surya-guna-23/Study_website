@@ -8,6 +8,84 @@ description: Make discount eligibility, composition, rounding, and redemption ru
 The challenge is not subtracting a percentage: it is defining which discounts apply, in what order, and with what audit trail.
 **Model provenance:** the diagram and Java excerpt are original pedagogical models, not exact repository UML. Pricing policy details below are explicit teaching choices.
 
+## BEGINNER START HERE
+
+**First reading:** [Problem and source boundary](#problem-and-source-boundary). **Full script:** [Exactly how to present this](#exactly-how-to-present-this).
+
+| Stage | Read | Learn / checkpoint |
+|---|---|---|
+| 1. Problem | [Problem and source boundary](#problem-and-source-boundary) | Explain why price rules precede patterns |
+| 2. Requirements | [Requirements, assumptions, and invariants](#requirements-assumptions-and-invariants) | Decide order, eligible base and rounding |
+| 3. Objects | [Objects and drawing order](#objects-and-drawing-order) | Separate pure pricing from quota mutation |
+| 4. Diagram | [Minimal class diagram](#minimal-class-diagram) | Draw quote and redemption paths |
+| 5. Whiteboard | [Objects and drawing order](#objects-and-drawing-order) | Narrate an adjustment ledger |
+| 6. Speaking | [Exactly how to present this](#exactly-how-to-present-this) | Explain mixed discounts numerically |
+| 7. Runtime | [Worked runtime and failure](#worked-runtime-and-failure) | Trace two buyers competing for one redemption |
+| 8. Java | [Original Java critical method](#original-java-critical-method) | Explain half-up adjustment rounding |
+| 9. Patterns | [Pattern decision and tradeoffs](#pattern-decision-and-tradeoffs) | Defend Decorator versus explicit rule list |
+| 10. Practice | [Answered follow-ups and test oracles](#answered-follow-ups-and-test-oracles) | Handle stale quotes without silent repricing |
+
+Stages 1–8 are **MUST LEARN FIRST**. Taxes, partial refunds, quota recovery and advanced rule interactions are **LEARN AFTER THE BASICS**.
+
+## Problem and source boundary
+
+A coupon has eligibility, a calculation rule and sometimes a redemption limit. Calculating a quote is a read; consuming a limited coupon is a write. A customer refreshing a cart must not consume another redemption.
+
+No Coupons PDF was supplied. The limited pinned review below inspected a cart's wrapper composition and a double-based percentage decorator, not every eligibility rule. Our exact rounding, explainable quotes and quota protocol are original improvements. Decorator is a useful reference pattern, not a substitute for deciding business semantics.
+
+**[SAY THIS]** “I will define the price base, stacking order and rounding first. Then I can choose whether simple decorators or an explicit rule pipeline better exposes those decisions.”
+
+## Objects and drawing order
+
+Use the **[RECOMMENDED] FIRST DIAGRAM** below for the richer quote model. A wrapper chain is an **OPTIONAL SIMPLER ALTERNATIVE** when all that varies is a small sequence of price adjustments.
+
+| Step | DRAW / WRITE INSIDE | SAY THIS | WHY / CHECKPOINT / NEXT |
+|---|---|---|---|
+| 1 | Cart: immutable priced line snapshot | “The calculation cannot permanently mutate catalog prices.” | Repeated quotes stable; add rules |
+| 2 | CouponRule: eligible, discount, priority, version | “Eligibility decides whether a rule applies; calculation decides how much.” | Separate decisions; add orchestration |
+| 3 | PricingService: ordered rules, quote | “I apply accepted rules in deterministic order over a documented base.” | Order visible; add result |
+| 4 | Quote: total, adjustments, expiry | “The customer sees the exact rules and amounts behind the total.” | Auditable result; add quota |
+| 5 | RedemptionService: reserveOnce(checkoutId, couponId) | “Only checkout claims limited usage, under an atomic boundary.” | Read/write separation; trace |
+
+## Exactly how to present this
+
+| Stage | DO / DRAW | EXACTLY WHAT I SHOULD SAY | WHY / NEXT |
+|---|---|---|---|
+| Open | Cart → quote → checkout | “I support deterministic discount pricing and separate limited-use redemption.” | Scope; clarify |
+| Clarify | Original subtotal, rule priority, rounding | “Do thresholds inspect the original or remaining subtotal? I choose original-subtotal eligibility and ordered adjustments to the remaining eligible base.” | Remove hidden choices; model |
+| Identify | Rule, PricingService, Quote | “A quote is an immutable explanation, not just a final number.” | Result contract visible; calculate |
+| Trace | 100 → 80 → 72 | “Twenty percent followed by ten percent produces 72, not 70. Mixed fixed and percentage rules can also change the result when reordered.” | Show arithmetic; redemption |
+| Quota | Separate checkout arrow | “Refreshing a quote does not consume a coupon. At checkout I revalidate and reserve usage once.” | Avoid side-effecting reads; failure |
+| Failure | Two quotes, one remaining use | “Only one reservation succeeds. The other buyer must accept a revised quote before any different charge.” | Preserve consent and quota; code |
+| Code | basis points and rounded discount | “I round the adjustment once, then subtract that exact value and record it. I do not round the remaining amount independently.” | Consistent audit arithmetic; defend |
+| Close | Decorator or ordered rules | “Decorator fits simple wrappers; a rule list is clearer when explanations, exclusions and priorities are central. Neither decides the pricing policy for us.” | Justified pattern choice; questions |
+
+## Worked runtime and failure
+
+```mermaid
+sequenceDiagram
+  actor Buyer
+  participant PricingService
+  participant CouponRule
+  participant RedemptionService
+  participant Checkout
+  Buyer->>PricingService: quote(cart snapshot)
+  PricingService->>CouponRule: evaluate and calculate in priority order
+  PricingService-->>Buyer: immutable quote without quota mutation
+  Buyer->>Checkout: accept quote
+  Checkout->>RedemptionService: reserveOnce(checkoutId, couponId)
+  alt quota available and quote current
+    RedemptionService-->>Checkout: usage reserved
+    Checkout-->>Buyer: continue agreed-price payment
+  else exhausted or stale
+    Checkout-->>Buyer: revised quote requires acceptance
+  end
+```
+
+For a 100-unit base, fixed 10 then 20% gives 72; 20% then fixed 10 gives 70. For 101 minor units at 50%, this guide rounds the discount to 51 and leaves 50. These are explicit policies, not universal commerce laws. Currency scale, caps and rounding must be part of the contract.
+
+**[MUST UNDERSTAND]** eligibility base, calculation base and quota are different concerns. **[SHOULD BE ABLE TO CODE]** the pure bounded adjustment helper. **[OPTIONAL]** general rules engines and refund allocation.
+
 ## Exact study order
 
 1. **0–5 minutes:** calculate a 100-unit item with 20% off followed by 10% off.
@@ -85,6 +163,20 @@ This original teaching flow separates policy and quota handling beyond the revie
 Only one atomic redemption reservation succeeds. The other receives a revised quote and must accept the changed price before payment.
 An unknown payment outcome retains the usage reservation until reconciliation; blindly releasing it could permit excess redemptions.
 
+## Visual invariant: one quote fixes one pricing decision
+
+```mermaid
+flowchart LR
+  Snapshot["Snapshot item prices and quantities"] --> Eligible["Evaluate coupon eligibility"]
+  Eligible --> Order["Apply declared stacking order and rounding"]
+  Order --> Bound["Validate nonnegative final total"]
+  Bound --> Quote["Return immutable quote with applied rules"]
+```
+
+Pricing should be explainable from a fixed input snapshot and ordered policy. For a 100-unit subtotal, applying 20% off then 10 units off yields 70; reversing the order yields 72. Thus coupon ordering is business behavior, not an incidental collection iteration order.
+
+**Checkpoint:** recalculating a quote must not mutate the cart or consume a limited coupon twice. Coupon redemption at checkout requires its own atomic ownership/idempotency rule beyond a pure price calculation.
+
 ## Original Java critical method
 
 Original pure helper using `BigDecimal` and `RoundingMode`; `basisPoints=2000` means 20%.
@@ -143,3 +235,18 @@ Use the returned difference to record the applied discount; do not recompute it 
 - Reviewed [ShoppingCart](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/couponappln/ShoppingCart.java) and [PercentageCouponDecorator](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/couponappln/coupons/PercentageCouponDecorator.java) locally at the pinned commit.
 - Observed: the cart wraps products in percentage then type decorators and sums decorated prices; the percentage decorator calculates a discount using double arithmetic.
 - The type decorator was not reviewed here, so its eligibility behavior is not verified. Exact rounding, quote expiry, and redemption quotas above are original extensions; Java was not executed.
+
+## Answered follow-ups and test oracles
+
+1. **Can we add percentage rates together?** Not for sequential reductions on the remaining base. Use the agreed composition rule and show the arithmetic explicitly.
+2. **When do two percentage coupons commute?** Before rounding and without caps/exclusions, multiplication commutes. Intermediate rounding or different eligible bases can make order observable.
+3. **How are fixed discounts capped?** Limit the adjustment to the current eligible base so the subtotal cannot become negative. Record the actual applied amount, not just the advertised value.
+4. **What if a cart changes after quoting?** Compare its version/fingerprint and reprice. A quote for different quantities is not automatically valid for the new cart.
+5. **Why keep rule versions?** A later rule edit must not make historical quotes impossible to explain. Store the rule identity/version and applied adjustment amounts.
+6. **What if payment outcome is unknown?** Retain the redemption reservation until reconciled under a declared timeout policy. Releasing it prematurely can exceed usage limits if payment later succeeds.
+7. **How do product and cart coupons differ?** They operate on different eligible bases. A cart minimum cannot be evaluated independently on each line without changing its meaning.
+8. **What is the simplest acceptable design?** A pure pricing function with a fixed ordered list can be sufficient. Introduce Decorator or Strategy when it makes actual variability clearer.
+
+**Test oracles:** zero discount preserves total; full discount produces zero; 101 at 50% produces 50 under this policy; fixed/percentage order yields the declared results; repeated quote leaves quota untouched; only one checkout claims the final use; stale quote never silently increases the charge.
+
+**Final rehearsal:** start with numbers, explain the adjustment record, distinguish quote from redemption, then justify a pattern using the requirements you already stated.

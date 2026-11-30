@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="420" viewBox="0 0 840 420" role="img" aria-labelledby="title desc">
+  <title id="title">Move both partition boundaries while preserving the left count</title>
+  <desc id="desc">Arrays A are 1 4 7 and B are 2 3 5 6. An invalid cut takes one from A and three from B: left value 5 exceeds right value 4. The valid cut takes two from each. Left maximum 4 is the median of seven values.</desc>
+  <rect width="840" height="420" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">A cut chooses counts, not a merged array</text>
+    <text x="28" y="65" font-size="16">Seven values need four on the left. A's cut determines B's cut.</text>
+    <text x="28" y="112" font-size="18" font-weight="700" fill="#a33c28">1. Invalid: 1 from A + 3 from B</text>
+    <text x="444" y="112" font-size="18" font-weight="700" fill="#176b57">2. Valid: 2 from A + 2 from B</text>
+    <g stroke="#71818a" stroke-width="1.5">
+      <path d="M76 140H128V190H76ZM76 216H232V266H76Z" fill="#d9efe7"/>
+      <path d="M128 140H232V190H128ZM232 216H284V266H232Z" fill="#edf1f5"/>
+      <path d="M492 140H596V190H492ZM492 216H596V266H492Z" fill="#d9efe7"/>
+      <path d="M596 140H648V190H596ZM596 216H700V266H596Z" fill="#edf1f5"/>
+      <path d="M180 140V190M128 216V266M180 216V266M544 140V190M544 216V266M648 216V266" fill="none"/>
+    </g>
+    <g font-size="23" text-anchor="middle">
+      <text x="102" y="173">1</text><text x="154" y="173">4</text><text x="206" y="173">7</text>
+      <text x="102" y="249">2</text><text x="154" y="249">3</text><text x="206" y="249">5</text><text x="258" y="249">6</text>
+      <text x="518" y="173">1</text><text x="570" y="173">4</text><text x="622" y="173">7</text>
+      <text x="518" y="249">2</text><text x="570" y="249">3</text><text x="622" y="249">5</text><text x="674" y="249">6</text>
+    </g>
+    <g font-size="18" font-weight="700"><text x="36" y="173">A</text><text x="36" y="249">B</text><text x="452" y="173">A</text><text x="452" y="249">B</text></g>
+    <path d="M128 131V198M232 207V275" stroke="#a33c28" stroke-width="3" stroke-dasharray="5 4"/>
+    <path d="M596 131V275" stroke="#176b57" stroke-width="3" stroke-dasharray="5 4"/>
+    <text x="28" y="309" font-size="17">B-left 5 is greater than A-right 4.</text>
+    <text x="28" y="337" font-size="17">Move A's cut right; B's cut moves left.</text>
+    <text x="444" y="309" font-size="17">A-left 4 is at most B-right 5.</text>
+    <text x="444" y="337" font-size="17">B-left 3 is at most A-right 7.</text>
+    <text x="28" y="391" font-size="17" font-weight="700" fill="#176b57">Green cells are the left side. Valid left maximum = max(4, 3) = median 4.</text>
+  </g>
+</svg>

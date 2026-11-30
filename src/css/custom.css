@@ -61,23 +61,51 @@
 
 /* Slightly tighter, easier-to-scan tables in problem write-ups */
 .markdown table {
-  display: table;
+  display: block;
   width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
 }
+
+.markdown { min-width: 0; overflow-wrap: anywhere; }
+.markdown :is(th, td) { min-width: 6rem; }
 
 .markdown table thead tr {
   background: var(--ifm-color-emphasis-100);
 }
 
 /* Keep wide LLD comparison tables inside the mobile document column. */
-#lld-detailed-notes {
+#lld-detailed-notes,
+.markdown:has(#case-study-review-update) {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 
-#lld-detailed-notes .markdown table {
+#lld-detailed-notes .markdown table,
+.markdown:has(#case-study-review-update) table {
   display: block;
   max-width: 100%;
   overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+#lld-detailed-notes .markdown :is(th, td),
+.markdown:has(#case-study-review-update) :is(th, td) {
+  min-width: 8rem;
+}
+
+.markdown .docusaurus-mermaid-container {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.markdown .docusaurus-mermaid-container svg {
+  min-width: 40rem;
+}
+
+@media (max-width: 996px) {
+  .navbar__brand { min-width: 0; max-width: calc(100vw - 230px); }
+  .navbar__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

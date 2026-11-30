@@ -37,6 +37,19 @@ You are given an array of `k` linked-lists `lists`, each linked-list is sorted i
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Heads["Visible list heads: 1, 2, 3"] --> Pop["Emit minimum head 1"]
+  Pop --> Reveal["Expose that list's next node: 4"]
+  Reveal --> Next["Heap heads now 2, 3, 4"]
+```
+
+Only each list's first unmerged node can be the next global minimum because later nodes in that list are no smaller. The heap is a frontier of at most one candidate per nonempty list. After emitting a node, replace its candidate with its successor rather than loading every node up front.
+
+**Checkpoint:** empty lists contribute no head; equal-valued nodes must all be retained. Reusing nodes mutates links, so callers needing unchanged inputs must clone deliberately.
+
 ## Solution
 
 **Approach:** Use a **min-heap (Priority Queue)**. Push the head of each list into the heap. Repeatedly extract the minimum node, append it to the result, and push its `next` node (if any) back into the heap.

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="390" viewBox="0 0 820 390" role="img" aria-labelledby="title desc">
+  <title id="title">One operation can have two different observed statuses</title>
+  <desc id="desc">After the provider charges but its response is lost, the gateway records attempt A1, provider key P1 and status UNKNOWN. The provider records P1 as SUCCEEDED for 1000 minor units. Reconcile using P1 rather than submitting a new charge under P2.</desc>
+  <rect width="820" height="390" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">A lost response changes knowledge, not the charge</text>
+    <text x="28" y="65" font-size="16">Snapshots at the same instant, after the provider's success response was lost.</text>
+    <rect x="28" y="91" width="355" height="180" fill="#f6ece3" stroke="#ad7950"/>
+    <rect x="437" y="91" width="355" height="180" fill="#e0f2eb" stroke="#176b57"/>
+    <text x="46" y="125" font-size="20" font-weight="700">Gateway database</text>
+    <text x="455" y="125" font-size="20" font-weight="700">Provider record</text>
+    <g font-size="18"><text x="46" y="163">attempt: A1</text><text x="46" y="194">provider key: P1</text><text x="455" y="163">operation: P1</text><text x="455" y="194">charged: 1000 minor units</text></g>
+    <text x="46" y="242" font-size="21" font-weight="700" fill="#86501f">known status: UNKNOWN</text>
+    <text x="455" y="242" font-size="21" font-weight="700" fill="#176b57">status: SUCCEEDED</text>
+    <text x="28" y="312" font-size="18" font-weight="700">Reconcile P1, then update A1 using an allowed, versioned transition.</text>
+    <text x="28" y="347" font-size="17" fill="#a33c28">A new key P2 can represent a second charge. Timeout does not prove failure.</text>
+    <text x="28" y="376" font-size="15">Recovery assumes the provider's documented idempotency and status-lookup contract.</text>
+  </g>
+</svg>

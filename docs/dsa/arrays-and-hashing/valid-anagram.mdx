@@ -34,6 +34,20 @@ An **anagram** is a word formed by rearranging the letters of another word, usin
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Left["aab: a = 2, b = 1"] --> Compare{"Same count for every letter?"}
+  Right["aba: a = 2, b = 1"] --> Compare
+  Compare -->|Yes| Valid["Anagrams"]
+  Compare -->|No| Invalid["Not anagrams"]
+```
+
+An anagram preserves a multiset, not merely a set: multiplicities matter. Equal lengths plus equal frequency counts are sufficient because order is the only information intentionally discarded. With the stated lowercase alphabet, the number of map keys is bounded by 26.
+
+**Checkpoint:** `aab` and `abb` are not anagrams even though they contain the same distinct letters. Do not silently lowercase or remove punctuation unless the problem requests that normalization.
+
 ## Solution
 
 **Approach:** Use two `Map`s to count the frequency of each character in `s` and `t`. If the lengths differ, return `false` immediately. Then compare the frequency of every character in `t`'s map against `s`'s map.

@@ -54,6 +54,19 @@ The standard binary-tree algorithm ignores ordering: recurse left and right; if 
 
 Because a BST tells us which direction each target lies in, we never explore a wrong branch. The walk is a single descent — `O(h)` time, and iterative so `O(1)` space.
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Current["Compare both target values with current node"] --> BothLeft["Both smaller: descend left"]
+  Current --> BothRight["Both larger: descend right"]
+  Current --> Split["Different sides or equality: current is LCA"]
+```
+
+While both targets lie strictly on the same side, the current node cannot be the lowest common ancestor because its child also contains both. At the first split, neither child contains both targets, so the current node is the lowest shared ancestor. Equality allows a node to be its own descendant for this definition.
+
+**Checkpoint:** this relies on a valid BST with distinct values and both targets present. If presence is not guaranteed, the split alone does not prove both nodes exist.
+
 ## Solution
 
 **Approach:** Exploit the BST ordering. Starting at the root:

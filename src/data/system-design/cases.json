@@ -3,12 +3,12 @@
 		"id": "tic-tac-toe",
 		"title": "Tic Tac Toe",
 		"slug": "case-studies/tic-tac-toe",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Model turns, validate moves, and distinguish wins from draws before introducing rule variation.",
-		"sourceNote": "Reviewed PlayGame and TicTacToeGame at the pinned commit; original teaching model. PDF unreviewed.",
+		"sourceNote": "Reviewed PlayGame and TicTacToeGame at the pinned commit. Full PDF text read on 2026-11-30; images unverified. Original interview model.",
 		"sources": [
-			{"label": "Supplied PDF (unreviewed)", "url": "https://drive.google.com/file/d/1JgTipI2hutFrd3YxDpE8L2KukIr0VC7H/view?usp=drive_link"},
+			{"label": "Supplied PDF (text reviewed)", "url": "https://drive.google.com/file/d/1JgTipI2hutFrd3YxDpE8L2KukIr0VC7H/view?usp=drive_link"},
 			{"label": "Supplied code directory", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/tree/main/src/main/java/com/conceptcoding/interviewquestions/tictactoe"},
 			{"label": "Reviewed game class (pinned)", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/tictactoe/TicTacToeGame.java"}
 		]
@@ -17,12 +17,12 @@
 		"id": "elevator",
 		"title": "Elevator",
 		"slug": "case-studies/elevator",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Separate car assignment from stop scheduling and protect movement with explicit door and service-state rules.",
-		"sourceNote": "Reviewed Demo and ElevatorController at the pinned commit; not a safety-certified design. PDF unreviewed.",
+		"sourceNote": "Reviewed Demo and ElevatorController at the pinned commit. Full PDF text read on 2026-11-30; images unverified. Simulation, not safety-certified control.",
 		"sources": [
-			{"label": "Supplied PDF (unreviewed)", "url": "https://drive.google.com/file/d/1MGudMSiJj2JMC75qq3o34gW2Kz-UAYPl/view?usp=drive_link"},
+			{"label": "Supplied PDF (text reviewed)", "url": "https://drive.google.com/file/d/1MGudMSiJj2JMC75qq3o34gW2Kz-UAYPl/view?usp=drive_link"},
 			{"label": "Supplied code directory", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/tree/main/src/main/java/com/conceptcoding/interviewquestions/elevator"},
 			{"label": "Reviewed controller (pinned)", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/elevator/ElevatorController.java"}
 		]
@@ -31,13 +31,13 @@
 		"id": "car-rental",
 		"title": "Car Rental",
 		"slug": "case-studies/car-rental",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Reserve non-overlapping vehicle intervals, trace pickup and return, and separate billing from availability.",
-		"sourceNote": "Discovered carrental source: reviewed Demo and ReservationManager at the pinned commit. Both PDFs unreviewed.",
+		"sourceNote": "Reviewed discovered Demo and ReservationManager at the pinned commit. Both PDFs fully text-read on 2026-11-30; images unverified. Half-open calendar is original guidance.",
 		"sources": [
-			{"label": "Supplied PDF 1 (unreviewed)", "url": "https://drive.google.com/file/d/1QR51mRs_1cM7Cq5aDlPLKAvrjHMtLiU0/view?usp=drive_link"},
-			{"label": "Supplied PDF 2 (unreviewed)", "url": "https://drive.google.com/file/d/11UNsQAciYNTr1iDkkR_H9hJ5lj4A4kr4/view?usp=drive_link"},
+			{"label": "Supplied PDF 1 (text reviewed)", "url": "https://drive.google.com/file/d/1QR51mRs_1cM7Cq5aDlPLKAvrjHMtLiU0/view?usp=drive_link"},
+			{"label": "Supplied PDF 2 (text reviewed)", "url": "https://drive.google.com/file/d/11UNsQAciYNTr1iDkkR_H9hJ5lj4A4kr4/view?usp=drive_link"},
 			{"label": "Discovered code directory (pinned)", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/tree/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/carrental"},
 			{"label": "Reviewed reservation manager (pinned)", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/carrental/reservation/ReservationManager.java"}
 		]
@@ -46,12 +46,12 @@
 		"id": "snake-and-ladder",
 		"title": "Snake and Ladder",
 		"slug": "case-studies/snake-and-ladder",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Build a deterministic turn engine with configurable jumps and an explicit exact-finish rule.",
-		"sourceNote": "Reviewed SnakeNLadderDemo and Game at the pinned commit; teaching finish rule intentionally differs. PDF unreviewed.",
+		"sourceNote": "Reviewed SnakeNLadderDemo and Game at the pinned commit. Full PDF text read on 2026-11-30; images unverified. Teaching numbering and exact-finish rules are explicit choices.",
 		"sources": [
-			{"label": "Supplied PDF (unreviewed)", "url": "https://drive.google.com/file/d/1cGyGGWOrp_b4Jm2xHFlI_FitPivDHgiN/view?usp=drive_link"},
+			{"label": "Supplied PDF (text reviewed)", "url": "https://drive.google.com/file/d/1cGyGGWOrp_b4Jm2xHFlI_FitPivDHgiN/view?usp=drive_link"},
 			{"label": "Supplied code directory", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/tree/main/src/main/java/com/conceptcoding/interviewquestions/snakeNladder"},
 			{"label": "Reviewed game class (pinned)", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/snakeNladder/Game.java"}
 		]
@@ -60,12 +60,12 @@
 		"id": "bookmyshow",
 		"title": "BookMyShow",
 		"slug": "case-studies/bookmyshow",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Separate physical seats from show inventory and design expiring holds, payment confirmation, and compensation.",
-		"sourceNote": "Reviewed BookMyShowApp and BookingService at the pinned commit; hold expiry is an original extension. PDF unreviewed.",
+		"sourceNote": "Reviewed BookMyShowApp and BookingService at the pinned commit. Full PDF text including printed Show code read on 2026-11-30; images unverified. Expiring owner tokens are an extension.",
 		"sources": [
-			{"label": "Supplied PDF (unreviewed)", "url": "https://drive.google.com/file/d/1XbWo8m1hOOdKGww0UO1x3zIskdQjqf2i/view?usp=drive_link"},
+			{"label": "Supplied PDF (text reviewed)", "url": "https://drive.google.com/file/d/1XbWo8m1hOOdKGww0UO1x3zIskdQjqf2i/view?usp=drive_link"},
 			{"label": "Supplied code directory", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/tree/main/src/main/java/com/conceptcoding/interviewquestions/book_my_show"},
 			{"label": "Reviewed booking service (pinned)", "url": "https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/book_my_show/service/BookingService.java"}
 		]
@@ -74,19 +74,19 @@
 		"id": "vending-machine",
 		"title": "Vending Machine",
 		"slug": "case-studies/vending-machine",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Design an original state model for selection, credit, exact change, dispensing, and uncertain hardware outcomes.",
-		"sourceNote": "Original teaching model only. Supplied PDF unreviewed; no repository implementation reviewed.",
+		"sourceNote": "Full PDF text and printed Java read on 2026-11-30; images unverified. No separate repository review. Escrow, exact-change planning and hardware recovery are original guidance.",
 		"sources": [
-			{"label": "Supplied PDF (unreviewed)", "url": "https://drive.google.com/file/d/1FDEdh2xhvlZpftC_392pml9h2lcl_q3A/view?usp=drive_link"}
+			{"label": "Supplied PDF (text reviewed)", "url": "https://drive.google.com/file/d/1FDEdh2xhvlZpftC_392pml9h2lcl_q3A/view?usp=drive_link"}
 		]
 	},
 	{
 		"id": "atm",
 		"title": "ATM",
 		"slug": "case-studies/atm",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Model authenticated sessions, plan feasible note combinations, and distinguish rejection from uncertain cash delivery.",
 		"sourceNote": "Reviewed ATMRoom and CashWithdrawalState at the pinned commit; cash planning and recovery are teaching extensions.",
@@ -99,7 +99,7 @@
 		"id": "chess",
 		"title": "Chess",
 		"slug": "case-studies/chess",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Separate piece movement from legal game moves, simulate king safety, and explain checkmate without king capture.",
 		"sourceNote": "Reviewed ChessDemo and Game at the pinned commit; reviewed Game uses king capture, not full checkmate validation.",
@@ -112,7 +112,7 @@
 		"id": "splitwise",
 		"title": "Splitwise",
 		"slug": "case-studies/splitwise",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Learn expense splitting and merged implementation notes: integer money, deterministic remainders, balanced postings, and retries.",
 		"sourceNote": "Reviewed ExpenseController and BalanceSheetController at the pinned commit; ledger/idempotency model is original.",
@@ -125,7 +125,7 @@
 		"id": "cricbuzz",
 		"title": "Cricbuzz",
 		"slug": "case-studies/cricbuzz",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Process ordered delivery events into score projections with explicit extras, duplicate detection, and correction rules.",
 		"sourceNote": "Reviewed BallDetails and BattingScoreUpdater at the pinned commit; ordered event ingestion is an original extension.",
@@ -138,7 +138,7 @@
 		"id": "inventory-management",
 		"title": "Inventory Management",
 		"slug": "case-studies/inventory-management",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Distinguish on-hand, reserved, and available stock; implement atomic holds and idempotent fulfillment.",
 		"sourceNote": "Original teaching model. Separate interviewcodingpractise repository was not fetched or reviewed.",
@@ -150,7 +150,7 @@
 		"id": "shopping-cart-coupons",
 		"title": "Shopping Cart Coupons",
 		"slug": "case-studies/shopping-cart-coupons",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Compose discounts while making eligibility, stacking order, rounding, and redemption limits explicit.",
 		"sourceNote": "Reviewed ShoppingCart and PercentageCouponDecorator at the pinned commit; pricing excerpt is original.",
@@ -163,7 +163,7 @@
 		"id": "payment-gateway",
 		"title": "Payment Gateway",
 		"slug": "case-studies/payment-gateway",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Design idempotent payment attempts, provider adapters, unknown outcomes, webhook handling, and reconciliation.",
 		"sourceNote": "Reviewed TransactionService and Processor at the pinned commit; Processor is a stub. Zoho notes unreviewed.",
@@ -177,7 +177,7 @@
 		"id": "meeting-scheduler",
 		"title": "Meeting Scheduler",
 		"slug": "case-studies/meeting-scheduler",
-		"kind": "Learning guide",
+		"kind": "Interview playbook",
 		"category": "Case studies",
 		"summary": "Reserve room intervals atomically, distinguish invitations from availability, and handle cancellation and notifications.",
 		"sourceNote": "Reviewed MeetingScheduler and Calendar at the pinned commit; atomic booking and time-zone policy are teaching extensions.",

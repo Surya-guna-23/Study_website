@@ -35,6 +35,20 @@ Notice that the solution set must not contain **duplicate triplets**.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  Fixed["Sorted array; fix one value"] --> Sum{"Fixed + left + right"}
+  Sum -->|"Below zero"| Left["Move left inward to increase sum"]
+  Sum -->|"Above zero"| Right["Move right inward to decrease sum"]
+  Sum -->|"Zero"| Save["Save triplet, advance and skip equal values"]
+```
+
+Sorting makes pointer movement monotone: all pairs discarded by a move are too small or too large for this fixed value. Skip duplicate fixed values and duplicate pair values **after** recording a match, so each value triplet appears once while positions remain distinct.
+
+**Checkpoint:** `[0, 0, 0, 0]` yields one triplet. The scan uses constant pointer state, but JavaScript sorting may require auxiliary memory; do not assume the language guarantees constant-space sorting.
+
 ## Solution
 
 **Approach:** Sort the array first. Then fix one element (`nums[i]`) and use two pointers (`j` from left, `k` from right) to find pairs that sum to `-nums[i]`. Skip duplicates at every level to avoid duplicate triplets.

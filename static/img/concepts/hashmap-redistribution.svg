@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460" viewBox="0 0 900 460" role="img" aria-labelledby="title desc">
+  <title id="title">Resize redistributes nodes without changing map size</title>
+  <desc id="desc">Before growth, capacity 4 bucket 1 contains C hash 9, B hash 5 and A hash 1. After growth to capacity 8, bucket 1 contains A then C, and bucket 5 contains B. Size is still 3. A later insertion of D hash 13 goes to bucket 5 and only then size becomes 4.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#4d626f"/></marker></defs>
+  <rect width="900" height="460" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">A bigger bucket array does not mean more mappings</text>
+    <text x="28" y="65" font-size="16">Existing hashes are re-indexed. Node identity and mapping count survive growth.</text>
+    <text x="45" y="100" font-size="18" font-weight="700">Before: capacity 4, size 3</text>
+    <text x="515" y="100" font-size="18" font-weight="700">After growth: capacity 8, size 3</text>
+    <rect x="45" y="130" width="48" height="160" fill="#edf1f5" stroke="#4d626f"/>
+    <rect x="45" y="170" width="48" height="40" fill="#c4eadd"/>
+    <path d="M45 170H93M45 210H93M45 250H93" stroke="#4d626f"/>
+    <g font-size="17" text-anchor="middle"><text x="69" y="156">0</text><text x="69" y="196">1</text><text x="69" y="236">2</text><text x="69" y="276">3</text></g>
+    <g fill="#d9efe7" stroke="#176b57"><rect x="135" y="172" width="80" height="36"/><rect x="250" y="172" width="80" height="36"/><rect x="365" y="172" width="80" height="36"/></g>
+    <g font-size="16" text-anchor="middle"><text x="175" y="196">C: 9</text><text x="290" y="196">B: 5</text><text x="405" y="196">A: 1</text></g>
+    <g stroke="#4d626f" stroke-width="2" marker-end="url(#arrow)"><path d="M93 190H131"/><path d="M215 190H246"/><path d="M330 190H361"/></g>
+    <rect x="515" y="120" width="48" height="256" fill="#edf1f5" stroke="#4d626f"/>
+    <rect x="515" y="152" width="48" height="32" fill="#c4eadd"/><rect x="515" y="280" width="48" height="32" fill="#c4eadd"/>
+    <path d="M515 152H563M515 184H563M515 216H563M515 248H563M515 280H563M515 312H563M515 344H563" stroke="#4d626f"/>
+    <g font-size="16" text-anchor="middle"><text x="539" y="142">0</text><text x="539" y="174">1</text><text x="539" y="206">2</text><text x="539" y="238">3</text><text x="539" y="270">4</text><text x="539" y="302">5</text><text x="539" y="334">6</text><text x="539" y="366">7</text></g>
+    <g fill="#d9efe7" stroke="#176b57"><rect x="610" y="152" width="80" height="32"/><rect x="740" y="152" width="80" height="32"/><rect x="610" y="280" width="80" height="32"/></g>
+    <g font-size="16" text-anchor="middle"><text x="650" y="174">A: 1</text><text x="780" y="174">C: 9</text><text x="650" y="302">B: 5</text></g>
+    <g stroke="#4d626f" stroke-width="2" marker-end="url(#arrow)"><path d="M563 168H606"/><path d="M690 168H736"/><path d="M563 296H606"/></g>
+    <text x="135" y="262" font-size="17">Old index: hash AND 3</text><text x="135" y="292" font-size="17">New index: hash AND 7</text>
+    <text x="135" y="335" font-size="17">5 AND 3 = 1</text><text x="135" y="365" font-size="17">5 AND 7 = 5</text>
+    <text x="28" y="412" font-size="17" font-weight="700" fill="#176b57">A and C stay in bucket 1; B moves to bucket 5. No mapping was inserted.</text>
+    <text x="28" y="442" font-size="16">Next: insert D with hash 13 into bucket 5. Only that insertion raises size to 4.</text>
+  </g>
+</svg>

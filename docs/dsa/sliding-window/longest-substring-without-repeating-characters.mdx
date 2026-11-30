@@ -33,6 +33,19 @@ Given a string `s`, find the length of the **longest substring** without repeati
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Prefix["abba: read first a, then b"] --> Repeat["Second b was last seen at 1: move left to 2"]
+  Repeat --> Old["Final a was seen at 0, outside window"]
+  Old --> Stay["Keep left at 2: current window ba"]
+```
+
+The current interval contains no repeated character. A duplicate inside it forces the left boundary past that character's previous occurrence. An occurrence already outside the interval must not move the boundary backward, or excluded duplicates re-enter the window.
+
+**Checkpoint:** `abba` has answer 2, not 3. The fixed lookup table assumes the problem's character alphabet; arbitrary Unicode code points or grapheme clusters require an explicit iteration and indexing policy.
+
 ## Solution
 
 **Approach:** Use a sliding window with an array `h` of size 256 (all ASCII characters) that stores the **last seen index** of each character. When we encounter a character whose last index is within the current window (`>= l`), we shrink the window by moving `l` past that index.

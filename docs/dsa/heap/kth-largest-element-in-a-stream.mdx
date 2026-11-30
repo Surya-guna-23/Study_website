@@ -41,6 +41,18 @@ With `k = 3`, `nums = [4, 5, 8, 2]`:
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Heap["k = 3; retained values 4, 5, 8"] --> Add["Add 10: four candidates"]
+  Add --> Drop["Evict minimum 4"] --> Answer["Retain 5, 8, 10: third largest is 5"]
+```
+
+The min-heap stores the k largest values seen so far. Its root is the smallest retained value, so exactly k minus one retained values rank at least as high. Discarded values cannot become relevant later because arrivals can only raise this cutoff.
+
+**Checkpoint:** duplicates count as separate elements, not distinct ranks. Before k total observations, a general stream API must define what it returns; rely on the exercise's call guarantees only within that exercise.
+
 ## Solution
 
 **Approach:** Keep a **min-heap of size `k`** holding the `k` largest values seen so far. The smallest of those `k` values sits on top — and that *is* the k-th largest overall. On each `add`, push the value and, if the heap grew past `k`, pop the minimum.

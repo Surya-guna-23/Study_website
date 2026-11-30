@@ -33,6 +33,23 @@ Given `n` non-negative integers representing an elevation map where the width of
 
 ---
 
+## Reasoning Map
+
+![Height bars 3,0,2,0,4 with blue water columns of 0,3,1,3,0; the shorter outer wall limits the water surface to height 3.](/img/concepts/trapped-water-columns.svg)
+
+The blue regions show the quantity being summed. Even though the right wall reaches 4, water above level 3 would escape over the left wall. The middle height-2 bar displaces two units of water, leaving just one unit above it. This is why the formula subtracts each bar's height instead of multiplying one container width by its limiting height.
+
+```mermaid
+flowchart LR
+  Bounds["Left maximum 3; right maximum 5"] --> Limit["Left side has a guaranteed right wall at least 3"]
+  Limit --> Cell["Current left height 1: water = 3 - 1 = 2"]
+  Cell --> Advance["Finalize this cell and advance left"]
+```
+
+A cell's water is the smaller surrounding maximum minus its height, never negative. When the left maximum is the smaller known boundary, the right side already guarantees a wall high enough to finalize the left cell; unseen interior bars cannot reduce that guarantee. Apply the symmetric argument on the right.
+
+**Checkpoint:** `[3, 1, 3]` traps 2 units. Unlike Container With Most Water, this task sums water at individual positions rather than selecting one widest pair.
+
 ## Solution
 
 **Approach:** Use two pointers (`i` from left, `j` from right) and track the running `left_max` and `right_max`. At each step, process the side with the smaller max — the water trapped at that position is `max - height[pointer]`. This works because the smaller side is the bottleneck.

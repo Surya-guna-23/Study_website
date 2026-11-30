@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" role="img" aria-labelledby="title desc">
+  <title id="title">Tail values summarize different subsequences</title>
+  <desc id="desc">For input 3 5 2, the best length-one tail is 2 from index 2. The best length-two tail remains 5, witnessed by subsequence 3 5 at indices 0 1. Tails 2 5 is not a subsequence because index 2 comes after index 1.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#176b57"/></marker></defs>
+  <rect width="800" height="400" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="28" y="34" font-size="22" font-weight="700">Each tails entry has its own witness</text>
+    <text x="28" y="66" font-size="17">Input order is fixed. Values cannot be rearranged to form a subsequence.</text>
+    <text x="40" y="120" font-size="18">Input</text>
+    <g fill="#edf1f5" stroke="#4d626f"><rect x="138" y="90" width="64" height="48"/><rect x="246" y="90" width="64" height="48"/><rect x="354" y="90" width="64" height="48"/></g>
+    <g font-size="24" text-anchor="middle"><text x="170" y="123">3</text><text x="278" y="123">5</text><text x="386" y="123">2</text></g>
+    <g font-size="14" text-anchor="middle"><text x="170" y="160">index 0</text><text x="278" y="160">index 1</text><text x="386" y="160">index 2</text></g>
+    <path d="M204 113H241" stroke="#176b57" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="475" y="118" font-size="18" fill="#176b57">3 then 5 is a valid length-2 witness.</text>
+    <path d="M28 189H772" stroke="#d4dde2"/>
+    <text x="40" y="227" font-size="18" font-weight="700">Attainable length</text><text x="300" y="227" font-size="18" font-weight="700">Smallest tail</text><text x="510" y="227" font-size="18" font-weight="700">One witness</text>
+    <text x="40" y="272" font-size="21">1</text><text x="300" y="272" font-size="21" fill="#176b57">2</text><text x="510" y="272" font-size="18">[2] at index 2</text>
+    <text x="40" y="313" font-size="21">2</text><text x="300" y="313" font-size="21" fill="#176b57">5</text><text x="510" y="313" font-size="18">[3, 5] at indices 0, 1</text>
+    <text x="28" y="369" font-size="18" font-weight="700" fill="#a33c28">tails = [2, 5], but 2 occurs AFTER 5. Length 2 is correct; that path is not.</text>
+  </g>
+</svg>

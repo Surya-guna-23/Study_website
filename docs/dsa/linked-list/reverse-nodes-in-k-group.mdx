@@ -36,6 +36,18 @@ You may not alter the values in the list's nodes, only nodes themselves may be c
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+    Input["1 to 2 to 3 to 4 to 5; k = 2"] --> First["Detach 1, 2; reverse to 2, 1"]
+    First --> Next["Reconnect reversed 4, 3"] --> Tail["Only 5 remains: leave unchanged"]
+```
+
+Confirm a complete group before changing links. Save the next group's head, detach exactly k nodes, reverse them, then connect the previous group's tail to the new head. The group's old head becomes its new tail. An incomplete suffix is preserved rather than partially reversed.
+
+**Checkpoint:** `k = 1` preserves the list, and `k = n` reverses it all. Sequential group processing does not accumulate recursion frames across groups; the recursive helper's deepest active call chain has k nodes.
+
 ## Solution
 
 **Approach:** Process the list in groups of `k`:
@@ -46,7 +58,7 @@ You may not alter the values in the list's nodes, only nodes themselves may be c
 Uses helper functions `findkthnode` (to locate the `kᵗʰ` node) and `reverse` (recursive reversal).
 
 - **Time Complexity:** $O(n)$ — each node is visited a constant number of times.
-- **Space Complexity:** $O(n/k)$ — recursion depth for each group reversal (could be $O(k)$ per group).
+- **Space Complexity:** $O(k)$ — the recursive helper reverses one group at a time; the outer group traversal is iterative.
 
 <Tabs groupId="lang">
 <TabItem value="js" label="JavaScript">

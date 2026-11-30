@@ -172,6 +172,19 @@ The unchecked cast is isolated to empty array allocation; private storage receiv
 
 ### Resize invariants
 
+![Before growth, three colliding keys occupy bucket 1 at capacity 4. At capacity 8, A and C stay in bucket 1 while B moves to bucket 5; size stays 3.](/img/concepts/hashmap-redistribution.svg)
+
+This picture follows the shown implementation at its three-entry threshold, **before** inserting the fourth key. Growth moves the existing A/B/C nodes without calling `put` or incrementing size. D is inserted afterward using the new mask. The changed chain order is allowed because this map promises no iteration order.
+
+```mermaid
+flowchart LR
+    Old["Capacity 4, bucket 1: hashes 1, 5, 9, 13"] --> Mask["Recompute index using mask 7"]
+    Mask --> First["Capacity 8, bucket 1: hashes 1 and 9"]
+    Mask --> Second["Capacity 8, bucket 5: hashes 5 and 13"]
+```
+
+The four hashes illustrate redistribution independently of the exact insertion timing below. Doubling capacity exposes one additional index bit; nodes sharing the old bucket can now separate. The map's size counts mappings, not bucket positions, and must not increase when a node moves.
+
 - Allocate the new table before rewiring nodes.
 - Save `next` **before** changing the current node's link, or the rest of the old chain can be lost.
 - Recompute every bucket index using the new capacity; copying bucket heads at the same indices is incorrect.
@@ -181,6 +194,18 @@ The unchecked cast is isolated to empty array allocation; private storage receiv
 This single-threaded implementation does not guarantee recovery from allocation failure and does not provide safe publication to concurrent readers. The cached-hash design assumes stable keys and valid equality behavior.
 
 ## 5. Dry run: collide, update, grow, remove
+
+```mermaid
+flowchart TD
+    Put["put key and value"] --> Find{"Equal key already in selected chain?"}
+    Find -->|Yes| Replace["Replace value; keep size and capacity"]
+    Find -->|No| Capacity{"Next insertion exceeds threshold?"}
+    Capacity -->|Yes| Grow["Grow if below cap; recompute slot"]
+    Capacity -->|No| Insert["Insert one node; increment size once"]
+    Grow --> Insert
+```
+
+Replacement must be decided before growth. Otherwise updating an existing key at the threshold can allocate a new table even though the number of mappings is unchanged.
 
 Use keys with distinct labels and raw hashes 1, 5, 9, 13. For these small positive hashes, spreading leaves the hash unchanged.
 

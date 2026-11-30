@@ -64,6 +64,18 @@ Carry the running minimum alongside each element so the answer is always sitting
 
 TUF's follow-up trick: when a new minimum `val` arrives, push the encoded value `2*val - min` (which is strictly *less* than `val`) and update `min = val`. On `pop`, if the popped value is below `min`, the previous minimum is recovered as `2*min - popped`. It halves the memory at the cost of readability and overflow risk.
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Push["Push 5, 2, 2"] --> Mirror["Minimums by level: 5, 2, 2"]
+  Mirror --> Pop["Pop one 2 from both stacks"] --> Keep["Remaining minimum is still 2"]
+```
+
+Each auxiliary entry is a snapshot of the minimum up to the matching main-stack depth. Popping restores the previous snapshot, so no scan is necessary. Keeping both stacks aligned also handles repeated minima correctly.
+
+**Checkpoint:** after pushing 5, 2, 2 and popping twice, the minimum is 5. Empty-stack behavior must follow the calling contract; the exercise assumes operations requiring an element are valid.
+
 ## Solution
 
 **Approach:** Keep a **second stack** (`minStack`) that mirrors the main stack but stores the minimum seen *so far* at each level. When we push, we push `min(val, currentMin)`. When we pop, we pop from both. The top of `minStack` is always the current minimum, giving `O(1)` lookups.

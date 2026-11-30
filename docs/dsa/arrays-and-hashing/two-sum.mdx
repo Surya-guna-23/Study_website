@@ -37,6 +37,18 @@ You may assume that each input would have **exactly one solution**, and you may 
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  First["Read 2: need 7"] --> Store["7 absent: remember 2 at index 0"]
+  Store --> Next["Read 7: need 2"] --> Pair["2 already stored: return 0, 1"]
+```
+
+The map contains only **earlier indices**. Looking up the complement before inserting the current value prevents an element from pairing with itself. Stored values summarize the processed prefix; no earlier pair needs to be scanned again.
+
+**Checkpoint:** with `[3, 3]` and target `6`, the second 3 finds the first. With only `[3]`, lookup must not manufacture a pair.
+
 ## Solution
 
 **Approach:** Use a `Map` to store each number's index as we iterate. For every element, check if `target - nums[i]` already exists in the map. If it does, we've found our pair.

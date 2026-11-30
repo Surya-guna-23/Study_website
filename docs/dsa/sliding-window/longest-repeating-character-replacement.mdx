@@ -35,6 +35,19 @@ Return the length of the **longest substring** containing the same letter you ca
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Window["AABA: length 4, most frequent count 3"] --> Cost["Replace the one B: cost 1"]
+  Cost --> Grow["Append B: length 5, best count still 3"]
+  Grow --> Shrink["Cost bound 2 exceeds k = 1: move left"]
+```
+
+For an exact window, replacement cost is its length minus its largest character count. This optimized implementation keeps a historical maximum count, so after shrinking it may overestimate the current frequency. The maintained window can be temporarily infeasible; the proof concerns the **best length**, not every current window being valid. A stale maximum cannot justify a new larger answer beyond a length previously supported by that frequency and budget.
+
+**Checkpoint:** `AABABBA` with `k = 1` has answer 4. If you must return the actual substring or validate each window, maintain the exact maximum (cheap over 26 letters) instead of reusing a stale count blindly.
+
 ## Solution
 
 **Approach:** Use a sliding window `[l, r]`. Maintain a frequency array `h` for the 26 uppercase letters and track the `maxfreq` (count of the most frequent character in the window). The number of characters we need to replace is `(window size) - maxfreq`. If this exceeds `k`, shrink from the left.

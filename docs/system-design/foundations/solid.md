@@ -22,6 +22,15 @@ All Java below is **original teaching code**, independent of the external exampl
 
 ## 1. Single Responsibility: separate reasons to change {#srp}
 
+```mermaid
+flowchart LR
+    Policy["Grading policy changes"] --> Grade["Grade: validity and total"]
+    Layout["Report layout changes"] --> Renderer["GradeHtml: presentation"]
+    Renderer -->|reads| Grade
+```
+
+Follow a change request to its owner. A formatting change should not edit score validation; related validation and calculation can remain together because they share a coherent policy.
+
 SRP is about cohesion around a responsibility, not one method per class. A grade calculation and a report layout are controlled by different policies. Putting both in the same class makes a formatting request touch grading code.
 
 ### Counterexample
@@ -63,6 +72,17 @@ The model owns score validity and calculation; the renderer owns HTML. The rende
 **Checkpoint:** `new Grade(30, 50).total()` is 80; quiz 41 is rejected. Can you change the output from HTML to plain text without modifying score validation? Do not introduce a rendering interface until interchangeable renderers are actually useful.
 
 ## 2. Open/Closed: choose an extension point {#ocp}
+
+```mermaid
+flowchart LR
+    Checkout["Stable checkout workflow"] --> Rate["ShippingRate contract"]
+    Flat["Flat rate"] -. implements .-> Rate
+    Weight["Per-kilogram rate"] -. implements .-> Rate
+    New["New capped rate"] -. implements .-> Rate
+    Wiring["Composition point selects a rate"] --> Checkout
+```
+
+The stable boundary is checkout's use of a quote, not the entire application. Adding a rate can leave checkout unchanged while still requiring new implementation tests and a configuration change.
 
 OCP protects a stable workflow from a **specific anticipated variation**. It does not forbid bug fixes, guarantee that existing tests never need rerunning, or require extensibility in every direction.
 
@@ -129,6 +149,15 @@ Wiring chooses `new Checkout(new PerKilogram(120))`. A new policy can implement 
 
 ## 3. Liskov Substitution: preserve behavioral promises {#lsp}
 
+```mermaid
+flowchart TD
+    Caller["Caller requests positive units through UnitSupply"] --> Contract["Success supplies units; refusal leaves state unchanged"]
+    Contract --> Finite["Finite supply: accept only when enough remain"]
+    Contract --> Unlimited["Unlimited supply: accept every positive request"]
+```
+
+Test both implementations against the same promised behavior. A compatible signature is insufficient if a replacement introduces a new surprise precondition or reports success without satisfying the contract.
+
 A subtype is safe only when callers written against its contract remain correct. It must not strengthen preconditions, weaken postconditions, or break invariants. Matching a method signature is insufficient. Exceptions are not inherently LSP violations: an exception explicitly allowed by the contract may be correct.
 
 ### Counterexample
@@ -192,6 +221,16 @@ Only clients needing a physical count depend on `FiniteSupply` or a separate inv
 
 ## 4. Interface Segregation: design for the client {#isp}
 
+```mermaid
+flowchart LR
+    Badge["Stock badge"] --> Reader["StockReader: available"]
+    Replenisher["Replenishment workflow"] --> Writer["StockWriter: replenish"]
+    Ledger["One StockLedger object"] -. implements .-> Reader
+    Ledger -. implements .-> Writer
+```
+
+One object can support several roles while each client names only the role it needs. This limits coupling at compile time; it does not replace runtime permission checks.
+
 ### Counterexample
 
 ```java
@@ -233,6 +272,16 @@ The ledger may implement multiple cohesive roles, while the badge sees only read
 **Checkpoint:** a test can supply `StockReader reader = () -> 7` and get “Available: 7”. The badge cannot call `replenish` through that parameter. Explain why this compile-time boundary is useful but not a security boundary.
 
 ## 5. Dependency Inversion: policy owns its port {#dip}
+
+```mermaid
+flowchart LR
+    Policy["StudyReminder application policy"] --> Port["ReminderDelivery capability"]
+    Console["Console adapter"] -. implements .-> Port
+    Test["Recording test adapter"] -. implements .-> Port
+    Root["Composition root wires policy and adapter"] --> Policy
+```
+
+Dependency arrows point toward the capability needed by policy. Constructor injection supplies an object; dependency inversion additionally avoids making policy name the concrete transport implementation.
 
 ### Counterexample
 

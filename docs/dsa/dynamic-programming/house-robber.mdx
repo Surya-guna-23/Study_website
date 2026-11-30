@@ -68,6 +68,20 @@ A greedy "take every alternate house" strategy is **wrong**. For `[2,1,1,9]`, al
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart TD
+  House["Values 2, 7, 9; decide at house 9"] --> Pick["Take 9 plus best through house 2: total 11"]
+  House --> Skip["Skip 9: best through house 7 is 7"]
+  Pick --> Best["Store max of 11 and 7 = 11"]
+  Skip --> Best
+```
+
+The state is the best legal total over a prefix, not a promise to rob its last house. Taking the current house excludes its neighbor, so combine with the prefix ending two houses earlier. Skipping preserves the previous prefix optimum. These cases cover every legal plan.
+
+**Checkpoint:** never add the current amount to the immediately previous optimum without checking adjacency. The shown final implementation assumes the exercise's nonempty, nonnegative input; a general empty-input contract needs a guard.
+
 ## Solution
 
 <Tabs groupId="lang">

@@ -9,14 +9,40 @@ A Docusaurus 3 site for DSA visual walkthroughs, beginner-first System Design in
 - Generate the production site with `npm run build`.
 - Preview that build with `npm run serve`.
 - After building, run `npm run test:system-design` for the browser checks. Tests start and stop their own preview server on port 4173.
+- For **no-server validation**, build first and run `npm run test:lld-notes:offline`. It checks all 15 playbooks at desktop/mobile widths, note anchors, rendered diagrams, light/dark overflow, and the four supporting pages. Browser requests are fulfilled from local build files; no HTTP server or listening port is opened. Screenshots go to the ignored `test-results/lld-notes-offline` directory. This focused check does not replace the full walkthrough interaction suite.
 
 Browser tests use installed Microsoft Edge on Windows. On other platforms, install Playwright Chromium with `npx playwright install chromium` first. The optional `PLAYWRIGHT_CHANNEL` environment variable can select a different installed browser channel. Test reports and failure screenshots are ignored by Git.
 
 The build checks documentation routes and anchors. Browser tests validate all catalog destinations and pattern anchors, filtering and empty state, mobile layout in light/dark themes, beginner script navigation, and every Mermaid diagram in System Design. Java snippets are educational examples; they are not compiled by these tests.
 
+## Visual study coverage
+
+All 53 DSA problems include an implementation-specific reasoning diagram, invariant explanation and edge-case checkpoint alongside their existing interactive dry runs. The foundations and all 25 pattern topics have focused diagrams; all 15 LLD cases add a state, ownership or accounting invariant to their class/runtime views. Polyfill guides explain microtasks, iterable aggregation, race ordering and cooperative cancellation with executable examples.
+
+The shared visual viewer covers Mermaid, theme-rendered Markdown images, and DSA boards/slide images. It provides zoom, pan, fit, Escape-to-close, keyboard focus restoration and original-image download where available. Mermaid remains SVG and live boards remain HTML/CSS, so enlargement does not rasterize them. Enlarging a low-resolution bitmap cannot recover missing source detail.
+
+- `npm run test:examples` executes the displayed polyfill snippets and selected DSA examples directly from documentation. It is not exhaustive verification of every algorithm or native Promise conformance.
+- After a fresh build, `npm run test:study-site:offline` visits every documentation route plus home, blog, welcome post and 404 at desktop/mobile widths, checks diagram rendering, local images, browser errors and light/dark page overflow.
+- `node tests/lld-notes.offline.cjs --zoom-only` checks the shared viewer on live DSA boards and Mermaid diagrams, keyboard focus, zoom/reset, Escape and slider navigation.
+- `node tests/lld-notes.offline.cjs --asset-only` validates the original SVG illustrations in `static/img/concepts`, including XML, accessible descriptions and text bounds. After building, `--image-only` checks every embedded placement in both themes and viewport sizes, including vector-preserving zoom, mobile pan, download availability and focus restoration.
+
+The spatial illustrations supplement rather than replace dry-run boards and UML: board positions, partition boundaries, water volume, pointer identity, DP witnesses, booking intervals, stale ownership, payment knowledge, hash redistribution, shared glyph state and microtask order each use a representation suited to the concept. Their captions state concrete assumptions and connect the picture to the relevant implementation.
+
+Both offline modes fulfill browser requests from build files without opening a listening port. Screenshots are saved under `test-results/lld-notes-offline`; inspect them for legibility because width assertions alone cannot prove that text is readable. Build and browser checks do not execute Java or verify external PDF images.
+
+## DSA study progress
+
+The [DSA index](docs/dsa/intro.mdx) tracks each problem as Not started, Revisit or Confident. Search matches names and patterns; pattern, difficulty and study-status filters combine. The next-study link prioritizes Revisit problems within the filtered results, then problems not yet started. Confidence is self-reported, not a correctness score. Clearing filters does not clear progress.
+
+Progress stays in local storage in the current browser and site origin, using one versioned key per problem. Open tabs synchronize changes. There is no account, cloud sync or cross-device backup; clearing site data removes progress. Invalid saved statuses are ignored. When storage is blocked or full, the index stays usable but displays a save warning.
+
+After building, `node tests/lld-notes.offline.cjs --progress-only` verifies reload persistence, combined filters, empty-state recovery, single-problem reset, cross-tab updates, invalid and unavailable storage, and desktop/mobile layouts in both themes without starting a server.
+
 ## System Design learning area
 
-Start at [the introduction](docs/system-design/intro.mdx), then SOLID → Strategy → [Parking Lot](docs/system-design/case-studies/parking-lot.md). Parking Lot preserves the supplied full playbook with a new source audit. Other entries are shorter learning guides, not claims of equivalent full playbooks.
+Start at [the introduction](docs/system-design/intro.mdx), then SOLID → Strategy → [Parking Lot](docs/system-design/case-studies/parking-lot.md). All 15 case studies have detailed beginner roadmaps, drawing steps, full speaking scripts, worked runtime/failure examples, Java explanations and answered follow-ups. Parking Lot preserves the supplied full playbook and source audit, with an added model-consistency checklist and failure drills. Use the [reusable authoring and rehearsal prompt](docs/system-design/playbook-method.md) for future guides.
+
+The 2026-11-30 expansion fully read seven additional cached case-study PDF text extracts, including both Car Rental files. Together with Parking, all eight supplied case-study PDFs have full text review. This is not visual verification of PDF diagrams or execution of Java; cases without PDFs and unreviewed external sources remain labeled explicitly.
 
 The catalog contains 43 entries: three foundations, 25 patterns (including two clearly marked supplemental topics), and 15 case studies. Multiple pattern entries link to anchored sections in three grouped guides. Collection folders are not counted as additional lessons, and Splitwise implementation is part of the Splitwise guide.
 

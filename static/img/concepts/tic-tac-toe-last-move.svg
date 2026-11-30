@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="370" viewBox="0 0 760 370" role="img" aria-labelledby="title desc">
+  <title id="title">A full board can still be a win</title>
+  <desc id="desc">Before the ninth move, rows are X O X, O X O, O X empty. X fills the bottom-right cell, completing the main diagonal. The correct result is WON, not DRAW.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#176b57"/></marker></defs>
+  <rect width="760" height="370" fill="#fff"/>
+  <g font-family="sans-serif" fill="#20262d">
+    <text x="30" y="32" font-size="22" font-weight="700">The ninth move: full board, but not a draw</text>
+    <text x="55" y="73" font-size="17" font-weight="700">Before: X to play</text>
+    <text x="490" y="73" font-size="17" font-weight="700">After: X wins</text>
+    <g fill="#f4f7f8" stroke="#687881" stroke-width="2">
+      <rect x="55" y="94" width="180" height="180"/>
+      <rect x="490" y="94" width="180" height="180"/>
+      <path d="M115 94V274M175 94V274M55 154H235M55 214H235M550 94V274M610 94V274M490 154H670"/>
+      <path d="M490 214H670"/>
+    </g>
+    <rect x="177" y="216" width="56" height="56" fill="#e0f4ed"/>
+    <rect x="612" y="216" width="56" height="56" fill="#b8e7d5"/>
+    <path d="M520 124L640 244" stroke="#168060" stroke-width="10" opacity="0.35"/>
+    <g font-size="32" text-anchor="middle" dominant-baseline="middle" font-weight="700">
+      <text x="85" y="124">X</text><text x="145" y="124">O</text><text x="205" y="124">X</text>
+      <text x="85" y="184">O</text><text x="145" y="184">X</text><text x="205" y="184">O</text>
+      <text x="85" y="244">O</text><text x="145" y="244">X</text>
+      <text x="520" y="124">X</text><text x="580" y="124">O</text><text x="640" y="124">X</text>
+      <text x="520" y="184">O</text><text x="580" y="184">X</text><text x="640" y="184">O</text>
+      <text x="520" y="244">O</text><text x="580" y="244">X</text><text x="640" y="244">X</text>
+    </g>
+    <text x="205" y="249" text-anchor="middle" font-size="13">empty</text>
+    <path d="M269 174H451" stroke="#176b57" stroke-width="3" marker-end="url(#arrow)"/>
+    <text x="360" y="147" text-anchor="middle" font-size="17">place X at (2, 2)</text>
+    <text x="360" y="207" text-anchor="middle" font-size="14">zero-based coordinates</text>
+    <text x="55" y="308" font-size="16">4 X marks + 4 O marks</text>
+    <text x="490" y="308" font-size="16">Winning line AND full board</text>
+    <text x="30" y="346" font-size="17" font-weight="700" fill="#176b57">Evaluate the winning line first. Fullness alone does not decide the outcome.</text>
+  </g>
+</svg>

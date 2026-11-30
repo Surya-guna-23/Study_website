@@ -36,6 +36,18 @@ Return the maximum profit you can achieve. If no profit is possible, return `0`.
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Start["Prices: 7, 1, 5, 3, 6"] --> Minimum["At sell price 5: cheapest earlier buy is 1"]
+  Minimum --> Profit["Candidate profit 4"] --> Later["At sell price 6: candidate 5, keep best"]
+```
+
+For each sell day, the best possible earlier buy is the minimum price in its prefix. A cheaper newly encountered price replaces the buy candidate for future days, but never erases the best completed profit. Buying must precede selling; sorting would destroy that information.
+
+**Checkpoint:** decreasing prices return 0, not a negative forced loss. This task permits one transaction, not the sum of every upward price movement.
+
 ## Solution
 
 **Approach:** Use two pointers — `i` tracks the buy day (minimum price so far) and `j` scans forward for the sell day. If `prices[j] > prices[i]`, calculate profit. Otherwise, move the buy pointer to `j` since we found a cheaper price.

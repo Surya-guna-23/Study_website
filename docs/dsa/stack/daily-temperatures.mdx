@@ -63,6 +63,19 @@ With `n = 10⁵` this is ~10¹⁰ operations — far too slow.
 
 The brute force re-scans the same cold stretch over and over. Instead, **remember** the unresolved days in a stack kept in decreasing temperature order. One warm day can then resolve many waiting days at once, and each index is pushed/popped only once.
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Waiting["Day 0: 73; day 1: 72; both unresolved"] --> Warmer["Day 2: 74 arrives"]
+  Warmer --> Pop["Resolve day 1 with 1 day; day 0 with 2 days"]
+  Pop --> Push["Push day 2 as the next unresolved day"]
+```
+
+The stack stores unresolved indices in non-increasing temperature order. A warmer arrival resolves the top first and may resolve several older days. Each popped day waited until this first warmer day because all earlier arrivals failed its comparison; each index is pushed and popped at most once.
+
+**Checkpoint:** equal temperatures do not resolve each other. Store indices, not just temperatures, because the answer is the distance between days; unresolved entries keep answer 0.
+
 ## Solution
 
 **Approach (monotonic stack):** Keep a stack of **indices** whose warmer day we haven't found yet, kept in decreasing temperature order. For each new day, while the current temperature is warmer than the day on top of the stack, that waiting day's answer is resolved — pop it and record the distance. Then push the current index.

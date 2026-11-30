@@ -33,6 +33,18 @@ Given an integer array `nums`, return `true` if any value appears **at least twi
 
 ---
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Start["Read 4: set empty"] --> Insert["Remember 4"]
+  Insert --> Next["Read 1: remember 1"] --> Repeat["Read 4: already present, return true"]
+```
+
+Before each lookup, the set is exactly the distinct values in the processed prefix. A hit proves two different positions contain the same value; reaching the end without a hit proves all positions were unique. Sorting is unnecessary when only existence matters.
+
+**Checkpoint:** `[0, -1, 0]` is true. Empty input and a single element are false; a number's sign does not affect membership.
+
 ## Solution
 
 **Approach:** Use a `Set` to track numbers we've already seen. As we iterate through the array, if the current number is already in the set we return `true` immediately. Otherwise we add it and continue.

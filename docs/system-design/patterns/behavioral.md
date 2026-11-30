@@ -123,6 +123,20 @@ class StrategyDemo {
 
 ## Observer {#observer}
 
+```mermaid
+sequenceDiagram
+    participant Caller
+    participant Stock
+    participant Dashboard
+    participant Restock
+    Caller->>Stock: setQuantity(2)
+    Note over Stock: commit quantity before notification
+    Stock->>Dashboard: notify(2)
+    Stock->>Restock: notify(2), only if previous callback returns
+```
+
+The state change precedes callback delivery. In this synchronous sketch, a throwing first listener leaves the quantity changed and prevents the second notification; failure isolation would require an explicit different policy.
+
 **Problem and concrete example.** A stock counter must update a dashboard and notify a restock service whenever quantity changes. Hard-coding both consumers into the stock model makes every new consumer a model change. Let consumers subscribe to an event contract instead.
 
 **Participants.** `Stock` is the publisher; `IntConsumer` is the observer contract; dashboard/restock callbacks are observers; registration code wires them together. An event value is preferable to making every observer inspect mutable publisher internals.
@@ -156,6 +170,17 @@ final class Stock {
 
 ## Chain of Responsibility {#chain-of-responsibility}
 
+```mermaid
+flowchart LR
+    Claim["Claim 600"] --> Lead{"At most 100?"}
+    Lead -->|No| Manager{"At most 1000?"}
+    Manager -->|Yes| Accepted["Manager approves; stop"]
+    Manager -->|No| Reject["Terminal rejection"]
+    Lead -->|Yes| Small["Lead approves; stop"]
+```
+
+Only one approver handles a claim here. This is not an all-handlers middleware pipeline; changing handler order changes which eligible approver wins.
+
 **Problem and concrete example.** An expense claim needs approval from a team lead up to 100 units, then a manager up to 1,000, then rejection or executive review. A sender should not know which approver ultimately accepts it. Compose handlers that either handle the request or forward it.
 
 **Participants.** `Approver` is the handler contract; `LimitApprover` is a concrete handler; `next` links the chain; the expense service sends a request to its head. The final handler defines what happens if nobody accepts.
@@ -184,6 +209,16 @@ record LimitApprover(String name, int limit, Approver next) implements Approver 
 [Supplied Chain of Responsibility PDF — not reviewed](https://drive.google.com/file/d/1niWAA5Vy3gC8i6xU96igcYVR_ygZmboT/view?usp=drive_link).
 
 ## Null Object — pragmatic behavioral grouping {#null-object}
+
+```mermaid
+flowchart LR
+    Config{"Progress reporting enabled?"} -->|Yes| Reporter["Real reporter"]
+    Config -->|No| Silent["NoProgress"]
+    Reporter --> Contract["Importer calls Progress.done uniformly"]
+    Silent --> Contract
+```
+
+Configuration selects a valid policy once; the import loop still performs all row validation. Silence is acceptable for optional progress, not for a missing mandatory payment, authorization or audit service.
 
 **Problem and concrete example.** A batch importer optionally reports progress. Repeated `if (progress != null)` checks obscure the import logic. A no-op implementation expresses “progress reporting intentionally disabled” while preserving the normal collaborator contract.
 
@@ -215,6 +250,16 @@ record Importer(Progress progress) {
 [Supplied Null Object PDF — not reviewed](https://drive.google.com/file/d/1LUQFI4vDRn6mAsgmDMVCO4lmOXX50dDc/view?usp=drive_link). No exact repository implementation was established.
 
 ## Command — undo and redo {#command}
+
+```mermaid
+flowchart LR
+    Start["Document A; undo contains append A"] --> Append["Append B: document AB"]
+    Append --> Undo["Undo B: document A; redo contains B"]
+    Undo --> New["Append C: document AC"]
+    New --> Clear["Clear redo: old B future is no longer valid"]
+```
+
+History records successful actions, not merely button clicks. A new action after undo creates a different future; retaining the old redo branch would apply an operation to the wrong document history.
 
 **Problem and concrete example.** A text editor needs toolbar actions, keyboard shortcuts, and undo/redo history to trigger the same edits. If button handlers mutate text directly, the history cannot replay or reverse those operations uniformly. Represent each user action as an object holding its receiver and operation data.
 
@@ -273,6 +318,16 @@ final class History {
 
 ## Iterator {#iterator}
 
+```mermaid
+flowchart LR
+    Songs["Immutable songs: A, B"] --> First["Iterator 1: cursor at A"]
+    Songs --> Second["Iterator 2: cursor at A"]
+    First --> Advance["next returns A; cursor now at B"]
+    Second --> Unchanged["Still at A until this iterator advances"]
+```
+
+The collection owns elements; each traversal owns its cursor. Sharing a collection must not accidentally share traversal progress, and exhaustion is a defined exception rather than an invented extra element.
+
 **Problem and concrete example.** A playlist client should visit songs without knowing whether they are stored in an array, linked list, or paged service. It also needs two independent traversals without a single shared cursor. An iterator separates traversal state from the collection itself.
 
 **Participants.** `Playlist` is the aggregate implementing `Iterable`; each returned `Iterator` owns a cursor; songs are elements; the player is the client. In ordinary Java, prefer the existing collection iterators instead of custom traversal classes.
@@ -304,6 +359,16 @@ record Playlist(java.util.List<String> songs) implements Iterable<String> {
 [Supplied Iterator PDF — not reviewed](https://drive.google.com/file/d/1-AR6mJkZydatqHIxA58EreRzDt33_MqQ/view?usp=drive_link).
 
 ## Mediator {#mediator}
+
+```mermaid
+flowchart LR
+    Sender["Member A sends"] --> Room["Room validates membership and selects recipients"]
+    Room --> B["Deliver to member B"]
+    Room --> C["Deliver to member C"]
+    Room -.-> NoEcho["Do not deliver to sender A"]
+```
+
+Members know the room rather than every peer. The room owns recipient policy, but this in-process sample does not authenticate a supplied sender name or provide durable delivery.
 
 **Problem and concrete example.** In a chat room, each participant could hold references to every other participant, but membership changes would force many updates. Route communication through a room object that knows who is currently present and how messages are delivered.
 
@@ -339,6 +404,19 @@ final class Room {
 
 ## Visitor {#visitor}
 
+```mermaid
+sequenceDiagram
+    participant Caller
+    participant ImageNode
+    participant PlainTextVisitor
+    Caller->>ImageNode: accept(visitor)
+    Note over ImageNode: this has concrete ImageNode type
+    ImageNode->>PlainTextVisitor: visit(ImageNode)
+    PlainTextVisitor-->>Caller: image alt-text representation
+```
+
+The `accept` call selects the concrete element before the type-specific visitor method is chosen. Adding an operation creates a visitor; adding an element kind changes the visitor contract and its implementations.
+
 **Problem and concrete example.** A stable document model contains text and images. New operations—plain-text export, accessibility checking, statistics—should not each be added as methods on every model class. A visitor places one operation across many element types in its own object.
 
 **Participants.** `Node` is the element interface with `accept`; `TextNode` and `ImageNode` are concrete elements; `Visitor` declares a visit method for each element type; `PlainText` implements one operation. The caller or a separate traversal walks a document.
@@ -372,6 +450,17 @@ final class PlainText implements Visitor {
 [Supplied Visitor PDF — not reviewed](https://drive.google.com/file/d/1vX_USKxmI-wqOwsV3tMD4OGj6a-usJdn/view?usp=drive_link).
 
 ## Memento {#memento}
+
+```mermaid
+flowchart LR
+    Editor["Editor: draft, cursor 5"] --> Save["save: opaque snapshot"]
+    Save --> Caretaker["Caretaker stores without editing contents"]
+    Editor --> Edit["Editor changes to published"]
+    Caretaker --> Restore["Same editor restores draft and cursor 5"]
+    Edit --> Restore
+```
+
+The originator understands the saved fields; the caretaker only retains the snapshot. Restoring local text does not retract external notifications already sent while the edited state was active.
 
 **Problem and concrete example.** A settings editor supports canceling changes to text and cursor position. External history code should not reach into every private field to reconstruct the editor. Let the editor create and restore an opaque snapshot of its own state.
 
@@ -415,6 +504,16 @@ final class Editor {
 
 ## Template Method {#template-method}
 
+```mermaid
+flowchart LR
+    Run["Final run method"] --> Parse["Subclass parses input"]
+    Parse --> Validate{"Shared validation passes?"}
+    Validate -->|Yes| Save["Subclass saves immutable row snapshot"]
+    Validate -->|No| Reject["Reject without calling save"]
+```
+
+The base class fixes ordering while subclasses fill selected steps. An overridable step can still fail or perform external effects; fixing the order does not make the whole workflow transactional.
+
 **Problem and concrete example.** Several data imports must read input, validate it, and save it in that order. CSV and JSON differ in parsing, not in the workflow invariant. Put the algorithm skeleton in a base class and expose only the steps intended to vary.
 
 **Participants.** `ImportFlow` defines the template method; subclasses implement `parse()` and `save()`; the client calls `run()`. Optional hooks can provide defaults, but mandatory validation should not be an optional no-op hook.
@@ -442,6 +541,16 @@ abstract class ImportFlow {
 [Supplied Template Method PDF — not reviewed](https://drive.google.com/file/d/15qaWbbBxXeZD3uC_7jfVHwPZxxiAm-jV/view?usp=drive_link).
 
 ## Interpreter {#interpreter}
+
+```mermaid
+flowchart TD
+    Root["AND expression"] --> Member["Flag member: true"]
+    Root --> Paid["Flag paid: false"]
+    Member --> Result["Result false"]
+    Paid --> Result
+```
+
+This is an already-constructed expression tree, not a text parser. With short-circuit AND, a false left child skips the right child, so a separate validation pass is needed to detect invalid names even in unevaluated branches.
 
 **Problem and concrete example.** A feature-rule language allows `member`, `paid`, and expressions such as `member AND paid`. Scattering special-case string checks through application code makes nested rules hard to reason about. Represent the tiny grammar as an expression tree whose nodes evaluate against a context.
 

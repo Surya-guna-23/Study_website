@@ -8,6 +8,93 @@ description: Learn show-specific seats, expiring holds, atomic confirmation, and
 The difficult part is not searching movies: it is preventing two customers from owning the same show-seat.
 **Model provenance:** the diagram, timed-hold design, and Java excerpt are original pedagogical models, not exact repository UML.
 
+## BEGINNER START HERE
+
+**Read first:** [Problem and source interpretation](#problem-and-source-interpretation). **Full script:** [Exactly how to present this](#exactly-how-to-present-this).
+
+| Stage | Read | Learn / exit checkpoint |
+|---|---|---|
+| 1. Problem | [Problem and source interpretation](#problem-and-source-interpretation) | Distinguish browsing from ownership |
+| 2. Requirements | [Requirements, assumptions, and invariants](#requirements-assumptions-and-invariants) | Define expiry and all-or-nothing selection |
+| 3. Responsibilities | [Objects and drawing order](#objects-and-drawing-order) | Show why a hold needs identity |
+| 4. Diagram | [Minimal class diagram](#minimal-class-diagram) | Draw the inventory/payment boundary |
+| 5. Drawing | [Objects and drawing order](#objects-and-drawing-order) | Build boxes in ownership order |
+| 6. Speaking | [Exactly how to present this](#exactly-how-to-present-this) | Explain checkout without promising automatic distributed atomicity |
+| 7. Runtime | [Worked runtime and failure](#worked-runtime-and-failure) | Explain late success after expiry |
+| 8. Java | [Original Java critical method](#original-java-critical-method) | Validate every seat before assignment |
+| 9. Patterns | [Pattern decision and tradeoffs](#pattern-decision-and-tradeoffs) | Defend enum states and payment adapter |
+| 10. Practice | [Answered follow-ups](#answered-follow-ups) | Handle retries, deadlines and contention |
+
+Stages 1–8 are **MUST LEARN FIRST**. Distributed recovery and stages 9–10 are **LEARN AFTER THE BASICS**.
+
+## Problem and source interpretation
+
+Search can return stale availability; only an accepted hold establishes ownership. A physical chair exists once, but it can be sold for many show times. Therefore booking state belongs to `(showId, seatId)`, not the chair alone.
+
+**PDF text review, 2026-11-30:** all 13 pages, including printed Java, read. UML images were not visually inspected. This supplements, but does not broaden, the separately cited GitLab file review.
+
+| Source evidence | What to say about it |
+|---|---|
+| Pages 1–5: Seat, Screen, Theatre, Movie, Show, search services | These support discovery; draw them after the correctness-critical checkout |
+| Pages 5–6: `Show` keeps per-show seat status and per-seat locks | Correct ownership key is show-specific |
+| Pages 6, 9–10: sorted lock acquisition | Stable seat ordering avoids the described two-seat circular wait |
+| Page 6: LOCKED status remains after Java locks are released | Logical ownership is different from holding a thread lock |
+| Page 9: `new Payment(SUCCESS)` | Payment is simulated; a printed failure branch is not a tested provider protocol |
+| Printed confirm/release loops | They do not implement token ownership, expiry checks or the same lock acquisition shown in `lockSeats` |
+
+The printed maps are ordinary `HashMap`s; distinct seat locks alone do not establish safety for all shared-map accesses. A production design needs one consistent synchronization or transactional contract for **every** writer. Our per-show monitor is deliberately simpler, and expiry/refund recovery are extensions.
+
+## Objects and drawing order
+
+Use the **[RECOMMENDED] FIRST DIAGRAM** below. Draw the discovery hierarchy separately only when asked; it is not a competing booking model.
+
+| Step | DRAW / WRITE INSIDE | SAY THIS | WHY / CHECKPOINT / NEXT |
+|---|---|---|---|
+| 1 | ShowInventory: showId, seats | “Every sale belongs to this show, not the physical seat globally.” | Correct resource key; add temporary claim |
+| 2 | Hold: token, owner, seats, expiry | “A token identifies which customer currently owns these seats.” | Stale requests can be recognized; add checkout |
+| 3 | BookingService: checkout | “Checkout coordinates the hold, payment attempt and final booking.” | Workflow owner visible; add provider |
+| 4 | PaymentPort: pay/refund | “A provider result must be reconciled with current inventory ownership.” | External side effect separated; add transitions |
+| 5 | AVAILABLE → HELD → BOOKED, with expiry path | “Expiry can free a hold, but cannot undo a confirmed booking.” | State rules visible; trace late payment |
+
+## Exactly how to present this
+
+| Stage | DO / DRAW | EXACTLY WHAT I SHOULD SAY | WHY / NEXT |
+|---|---|---|---|
+| Open | City → movie → show → seats | “I support discovery and checkout, but will focus first on preventing double booking.” | Establish priorities; clarify |
+| Clarify | Note hold duration and seat set | “Must all selected seats succeed together? I assume yes. I will use a temporary owner token and a clearly defined expiry.” | Scope atomicity; identify objects |
+| Model | Inventory, Hold, BookingService | “The hold belongs to one customer and one show. Other customers cannot confirm or release it.” | State ownership; add payment |
+| Trace | Payment arrow outside inventory lock | “I claim seats briefly, release the thread lock, then contact payment. The logical hold remains.” | Distinguish locks from holds; failure |
+| Failure | Old token A, new token B | “If A pays after expiry and B owns the seats, A cannot confirm. I record compensation and refund rather than take B's seats.” | Preserve invariant across services; code |
+| Code | Validate all IDs, then assign all | “I reject duplicates, unknown seats and partial availability before changing any slot.” | All-or-nothing local update; concurrency |
+| Defend | Per-show lock versus ordered row locks | “The first version serializes one show. Finer locks improve throughput but every transition must follow the same order and ownership checks.” | Expose cost; close |
+| Close | Durable booking and ticket delivery | “A confirmed booking is persisted before notifications. Retry keys and compensation are explicit protocols, not guarantees provided by an interface.” | Honest production scope; follow-ups |
+
+## Worked runtime and failure
+
+```mermaid
+sequenceDiagram
+  actor BuyerA
+  actor BuyerB
+  participant Inventory
+  participant Checkout
+  participant Payment
+  BuyerA->>Inventory: hold seats 4 and 5
+  Inventory-->>BuyerA: token A expiring at 10:05
+  BuyerA->>Checkout: pay for token A
+  Checkout->>Payment: charge stable attempt key
+  Note over Inventory: Time reaches expiry
+  BuyerB->>Inventory: hold seats 4 and 5
+  Inventory-->>BuyerB: token B
+  Payment-->>Checkout: late success for A
+  Checkout->>Inventory: confirm token A
+  Inventory-->>Checkout: stale token
+  Checkout->>Payment: refund with stable compensation key
+```
+
+At exactly expiry, define the hold as expired (`now >= expiresAt`). A browser countdown is not authoritative. Rechecking the server clock at confirmation prevents a slow client from extending its ownership by sending an old timestamp.
+
+**[MUST UNDERSTAND]** payment success does not override seat ownership. **[SHOULD BE ABLE TO CODE]** atomic set validation/assignment. **[OPTIONAL]** outbox, provider reconciliation, fine-grained locks, but never claim they are implemented by the short excerpt.
+
 ## Exact study order
 
 1. **0–5 minutes:** narrate city → movie → show → seats → payment → ticket.
@@ -82,6 +169,25 @@ The original teaching driver uses an expiry-aware protocol beyond the reviewed s
 A's late success cannot confirm because its token is stale. Mark compensation pending and request a refund using a stable key.
 If payment times out, preserve the attempt as unknown and reconcile; a timeout is not proof of failure.
 
+## Visual invariant: a hold token owns the seat
+
+![A seat changes from owner token A to owner token B; a delayed release carrying A is rejected and B remains the owner.](/img/concepts/stale-owner-token.svg)
+
+Here resource R means a particular **show-seat pair**, not just a seat number reused across shows. A expires, B acquires a new hold, then A's callback arrives. The callback must compare against B's current token before any confirmation or release. Knowing the seat ID and having a successful old payment is not ownership of the new hold.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Available
+  Available --> Held: atomically acquire requested seats with token
+  Held --> Available: matching hold expires or is canceled
+  Held --> Confirmed: payment accepted while matching hold is valid
+  Confirmed --> Confirmed: duplicate confirmation is replay
+```
+
+This is the proposed hold lifecycle, not a claim that the reviewed source implements expiration or tokens. A stale callback must match the current hold token before confirming or releasing a seat. Acquiring several seats is all-or-nothing; an unordered collection of independent successful checks is not a reservation.
+
+**Checkpoint:** let hold A expire, grant hold B, then deliver A's payment callback. It must not consume or release B's seats; any late successful payment needs an explicit compensation/reconciliation policy.
+
 ## Original Java critical method
 
 Excerpt inside one `ShowInventory`; every seat writer uses the same monitor and the seat map is never exposed.
@@ -143,4 +249,17 @@ Persistent implementations need transactional show-seat updates and a booking re
 - Reviewed [BookMyShowApp](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/book_my_show/BookMyShowApp.java) and [BookingService](https://gitlab.com/shrayansh8/lld-lowleveldesign/-/blob/5afdde64cd138ed7a8e273870598b41d63914e91/src/main/java/com/conceptcoding/interviewquestions/book_my_show/service/BookingService.java) locally at the pinned commit.
 - Observed: the entry builds theatres/screens/shows; the service calls lock, confirm, or release on a show and constructs a simulated successful payment.
 - The Show implementation was not reviewed here. Expiry, ownership tokens, durable confirmation, and reconciliation above are original extensions, not verified source guarantees; Java was not executed.
-- [Supplied PDF](https://drive.google.com/file/d/1XbWo8m1hOOdKGww0UO1x3zIskdQjqf2i/view?usp=drive_link) is unreviewed.
+- [Supplied PDF](https://drive.google.com/file/d/1XbWo8m1hOOdKGww0UO1x3zIskdQjqf2i/view?usp=drive_link): all 13 pages of extracted text reviewed on 2026-11-30, including printed Show and BookingService code. This does not claim the GitLab Show file was independently re-reviewed or that PDF images were verified.
+
+## Answered follow-ups
+
+1. **Why a token as well as owner ID?** The same buyer can make several attempts. A stale attempt must not release a newer hold even if the owner is identical.
+2. **What if one selected seat is unavailable?** Fail the whole acquisition before assigning any other seat. Partial success requires an explicitly different product contract.
+3. **Why sorted locks?** Requests `[1,5]` and `[5,1]` must acquire in the same order to avoid circular wait. Ordering does not replace validation, expiry or synchronization of other writers.
+4. **Can the expiry job be late?** Correctness should use live expiry checks in hold/confirm operations. A cleanup job improves visibility and storage but must not be the only enforcer.
+5. **What does a payment timeout mean?** Unknown outcome. Reconcile the existing attempt before issuing a fresh charge; do not assume an HTTP timeout means no money moved.
+6. **What if the refund fails?** Keep compensation pending and retry/reconcile its stable identity. Do not report refunded merely because a refund request was sent.
+7. **How do two servers confirm safely?** Conditional transactional updates over the same show-seat rows, owner token, expiry and booking record. Separate JVM locks do not coordinate.
+8. **What test reveals a stale release bug?** Let A expire, let B acquire, then send A's release. B's token and seat ownership must remain unchanged.
+
+**Five-minute rehearsal:** distinguish seat from show-seat, draw temporary ownership, trace both on-time and late payment, then defend coarse locking before proposing finer granularity.

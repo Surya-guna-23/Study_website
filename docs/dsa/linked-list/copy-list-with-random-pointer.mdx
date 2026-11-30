@@ -36,6 +36,23 @@ Construct a **deep copy** of the list. Return the head of the copied linked list
 
 ---
 
+## Reasoning Map
+
+![Interleaved original and clone nodes: original A points randomly to C, so clone A must point to the node after C, clone C; the two lists are then separated.](/img/concepts/random-pointer-clones.svg)
+
+Follow **object identity**, not node value: `A.random` identifies original C, and the temporary `C.next` identifies its clone C'. Assigning `A'.random = A.random` would leave the copy connected to the original list. After detaching, mutate an original node and verify that no cloned node or link changes.
+
+```mermaid
+flowchart LR
+  Original["A then B; A.random points to B"] --> Weave["A, clone A, B, clone B"]
+  Weave --> Random["clone A.random = B.next = clone B"]
+  Random --> Separate["Restore A to B; extract clone A to clone B"]
+```
+
+Interleaving establishes a temporary identity mapping: each original node's `next` is its clone. This replaces a hash map while random links are assigned. The final pass must restore the original list and ensure every cloned link targets another clone, never an original.
+
+**Checkpoint:** include null random links and a node pointing randomly to itself. Values need not be unique, so matching nodes by value is incorrect; the constant-space claim excludes newly allocated output nodes.
+
 ## Solution
 
 **Approach (In-place, O(1) space):** Three-pass technique:

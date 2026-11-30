@@ -62,6 +62,19 @@ Since the board holds only letters, we can temporarily overwrite the current cel
 If any character of `word` appears more often than it does in the whole board, return `false` immediately. Also, if `word` starts with the rarer of its first/last characters, searching the reversed word is often much faster.
 :::
 
+## Reasoning Map
+
+```mermaid
+flowchart LR
+  Match["Cell matches next required letter"] --> Mark["Mark this cell used in the current path"]
+  Mark --> Explore["Explore adjacent cells for the next letter"]
+  Explore --> Restore["Restore original cell before returning"]
+```
+
+Visited state belongs to the current candidate path, not the entire search. A cell cannot be reused within one word, but another starting position or sibling branch may need it. Restore the cell on successful as well as failed returns if the API promises not to mutate its board.
+
+**Checkpoint:** adjacent means up, down, left or right, not diagonal. A word requiring the same board cell twice must fail even if its characters match; choose a sentinel outside the allowed alphabet.
+
 ## Solution
 
 **Approach (DFS + backtracking):** Try starting the word at every cell. From a cell, if the character matches `word[k]`, mark the cell as visited and recurse into its four neighbours looking for `word[k+1]`. If no branch succeeds, **un-mark** the cell so other starting positions can still use it.
